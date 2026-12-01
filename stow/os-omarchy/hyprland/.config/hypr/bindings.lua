@@ -111,6 +111,12 @@ o.bind("CTRL + SHIFT + H", "Move window left", hl.dsp.window.swap({ direction = 
 o.bind("CTRL + SHIFT + J", "Move window down", hl.dsp.window.swap({ direction = "d" }))
 o.bind("CTRL + SHIFT + K", "Move window up", hl.dsp.window.swap({ direction = "u" }))
 o.bind("CTRL + SHIFT + L", "Move window right", hl.dsp.window.swap({ direction = "r" }))
+-- Match the macOS AeroSpace move-window shortcuts while keeping the
+-- Ctrl+Shift variants above as compatibility aliases.
+o.bind("CTRL + ALT + H", "Move window left", hl.dsp.window.swap({ direction = "l" }))
+o.bind("CTRL + ALT + J", "Move window down", hl.dsp.window.swap({ direction = "d" }))
+o.bind("CTRL + ALT + K", "Move window up", hl.dsp.window.swap({ direction = "u" }))
+o.bind("CTRL + ALT + L", "Move window right", hl.dsp.window.swap({ direction = "r" }))
 
 -- Match AeroSpace's smart resize keys. Supplying both axes lets Hyprland
 -- resize whichever split is available (side-by-side or top-and-bottom).
@@ -141,7 +147,9 @@ bind_exec("SUPER + SHIFT + 4", "Region screenshot", "omarchy-capture-screenshot 
 -- Omarchy's per-monitor workspace slots.
 for workspace = 1, 10 do
   local key = workspace == 10 and "0" or tostring(workspace)
-  o.bind("SUPER + " .. key, "Switch to workspace " .. workspace, o.workspaces.focus(workspace))
+  if workspace > 5 then
+    o.bind("SUPER + " .. key, "Switch to workspace " .. workspace, o.workspaces.focus(workspace))
+  end
 end
 
 for workspace = 1, 4 do
