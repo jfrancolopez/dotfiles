@@ -8,6 +8,7 @@ local eventProperties = hs.eventtap.event.properties
 local linearMouseSyntheticUserData = 0x534D4F4F5448
 local lanMousePIDs = {}
 local loggedPIDs = {}
+local remoteShiftDown = false
 local log = hs.logger.new("lanmouse-scroll", "info")
 
 local function refreshLanMousePIDs()
@@ -42,9 +43,16 @@ local function replacementScrollEvent(event)
   -- newScrollEvent uses gesture direction, which is opposite the underlying
   -- CGEvent point-delta signs observed from Lan Mouse.
   local verticalFactor = remoteVerticalReversed and -remoteScrollScale or remoteScrollScale
+  local horizontalOffset = -horizontal
+  local verticalOffset = vertical * verticalFactor
+  if remoteShiftDown then
+    horizontalOffset = horizontalOffset + verticalOffset
+    verticalOffset = 0
+  end
+
   local replacement = hs.eventtap.event.newScrollEvent({
-    -horizontal,
-    vertical * verticalFactor,
+    horizontalOffset,
+    verticalOffset,
   }, event:getFlags(), "pixel")
   replacement:setProperty(eventProperties.eventSourceUserData, linearMouseSyntheticUserData)
   return replacement
@@ -53,13 +61,21 @@ end
 refreshLanMousePIDs()
 lanMousePIDRefreshTimer = hs.timer.doEvery(5, refreshLanMousePIDs)
 
-lanMouseScrollTap = hs.eventtap.new({ hs.eventtap.event.types.scrollWheel }, function(event)
+lanMouseScrollTap = hs.eventtap.new({
+  hs.eventtap.event.types.scrollWheel,
+  hs.eventtap.event.types.flagsChanged,
+}, function(event)
   if event:getProperty(eventProperties.eventSourceUserData) == linearMouseSyntheticUserData then
     return false
   end
 
   local sourcePID = event:getProperty(eventProperties.eventSourceUnixProcessID)
   if not isLanMousePID(sourcePID) then
+    return false
+  end
+
+  if event:getType() == hs.eventtap.event.types.flagsChanged then
+    remoteShiftDown = event:getFlags().shift == true
     return false
   end
 
