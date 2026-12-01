@@ -112,14 +112,15 @@ o.bind("CTRL + SHIFT + J", "Move window down", hl.dsp.window.swap({ direction = 
 o.bind("CTRL + SHIFT + K", "Move window up", hl.dsp.window.swap({ direction = "u" }))
 o.bind("CTRL + SHIFT + L", "Move window right", hl.dsp.window.swap({ direction = "r" }))
 
--- Move Omarchy's plus/minus resize behavior from Super to Ctrl.
+-- Match AeroSpace's smart resize keys. Supplying both axes lets Hyprland
+-- resize whichever split is available (side-by-side or top-and-bottom).
 unbind("SUPER + code:20")
 unbind("SUPER + code:21")
 unbind("SUPER + SHIFT + code:20")
 unbind("SUPER + SHIFT + code:21")
-o.bind("CTRL + equal", "Horizontal resize active window", hl.dsp.window.resize({ x = 100, y = 0, relative = true }))
-o.bind("CTRL + SHIFT + equal", "Horizontal resize active window", hl.dsp.window.resize({ x = 100, y = 0, relative = true }))
-o.bind("CTRL + minus", "Horizontal resize active window opposite", hl.dsp.window.resize({ x = -100, y = 0, relative = true }))
+o.bind("CTRL + equal", "Smart resize active window larger", hl.dsp.window.resize({ x = 50, y = 50, relative = true }))
+o.bind("CTRL + SHIFT + equal", "Smart resize active window larger", hl.dsp.window.resize({ x = 50, y = 50, relative = true }))
+o.bind("CTRL + minus", "Smart resize active window smaller", hl.dsp.window.resize({ x = -50, y = -50, relative = true }))
 
 -- Aerospace-style workspace navigation.
 for workspace = 1, 10 do
