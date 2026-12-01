@@ -112,14 +112,15 @@ o.bind("CTRL + SHIFT + J", "Move window down", hl.dsp.window.swap({ direction = 
 o.bind("CTRL + SHIFT + K", "Move window up", hl.dsp.window.swap({ direction = "u" }))
 o.bind("CTRL + SHIFT + L", "Move window right", hl.dsp.window.swap({ direction = "r" }))
 
--- Move Omarchy's plus/minus resize behavior from Super to Ctrl.
+-- Match AeroSpace's smart resize keys. Supplying both axes lets Hyprland
+-- resize whichever split is available (side-by-side or top-and-bottom).
 unbind("SUPER + code:20")
 unbind("SUPER + code:21")
 unbind("SUPER + SHIFT + code:20")
 unbind("SUPER + SHIFT + code:21")
-o.bind("CTRL + equal", "Horizontal resize active window", hl.dsp.window.resize({ x = 100, y = 0, relative = true }))
-o.bind("CTRL + SHIFT + equal", "Horizontal resize active window", hl.dsp.window.resize({ x = 100, y = 0, relative = true }))
-o.bind("CTRL + minus", "Horizontal resize active window opposite", hl.dsp.window.resize({ x = -100, y = 0, relative = true }))
+o.bind("CTRL + equal", "Smart resize active window larger", hl.dsp.window.resize({ x = 50, y = 50, relative = true }))
+o.bind("CTRL + SHIFT + equal", "Smart resize active window larger", hl.dsp.window.resize({ x = 50, y = 50, relative = true }))
+o.bind("CTRL + minus", "Smart resize active window smaller", hl.dsp.window.resize({ x = -50, y = -50, relative = true }))
 
 -- Aerospace-style workspace navigation.
 for workspace = 1, 10 do
@@ -136,19 +137,19 @@ end
 
 bind_exec("SUPER + SHIFT + 4", "Region screenshot", "omarchy-capture-screenshot region")
 
--- Omarchy 4.0.0 registers its code:N workspace defaults with blank keys.
--- Recreate the switch bindings with symbolic number-row keys.
+-- Recreate the switch bindings with symbolic number-row keys while preserving
+-- Omarchy's per-monitor workspace slots.
 for workspace = 1, 10 do
   local key = workspace == 10 and "0" or tostring(workspace)
-  o.bind("SUPER + " .. key, "Switch to workspace " .. workspace, hl.dsp.focus({ workspace = tostring(workspace) }))
+  o.bind("SUPER + " .. key, "Switch to workspace " .. workspace, o.workspaces.focus(workspace))
 end
 
 for workspace = 1, 4 do
   local key = tostring(workspace)
   unbind("CTRL + " .. key)
   unbind("CTRL + SHIFT + " .. key)
-  o.bind("CTRL + " .. key, "Workspace " .. workspace, hl.dsp.focus({ workspace = tostring(workspace) }))
-  o.bind("CTRL + SHIFT + " .. key, "Move window to workspace " .. workspace, hl.dsp.window.move({ workspace = tostring(workspace) }))
+  o.bind("CTRL + " .. key, "Workspace " .. workspace, o.workspaces.focus(workspace))
+  o.bind("CTRL + SHIFT + " .. key, "Move window to workspace " .. workspace, o.workspaces.move_window(workspace))
 end
 
 for workspace = 5, 8 do
@@ -157,10 +158,10 @@ for workspace = 5, 8 do
   unbind("CTRL + ALT + " .. key)
   unbind("CTRL + SUPER + SHIFT + " .. key)
   unbind("CTRL + ALT + SHIFT + " .. key)
-  o.bind("CTRL + SUPER + " .. key, "Workspace " .. workspace, hl.dsp.focus({ workspace = tostring(workspace) }))
-  o.bind("CTRL + ALT + " .. key, "Workspace " .. workspace, hl.dsp.focus({ workspace = tostring(workspace) }))
-  o.bind("CTRL + SUPER + SHIFT + " .. key, "Move window to workspace " .. workspace, hl.dsp.window.move({ workspace = tostring(workspace) }))
-  o.bind("CTRL + ALT + SHIFT + " .. key, "Move window to workspace " .. workspace, hl.dsp.window.move({ workspace = tostring(workspace) }))
+  o.bind("CTRL + SUPER + " .. key, "Workspace " .. workspace, o.workspaces.focus(workspace))
+  o.bind("CTRL + ALT + " .. key, "Workspace " .. workspace, o.workspaces.focus(workspace))
+  o.bind("CTRL + SUPER + SHIFT + " .. key, "Move window to workspace " .. workspace, o.workspaces.move_window(workspace))
+  o.bind("CTRL + ALT + SHIFT + " .. key, "Move window to workspace " .. workspace, o.workspaces.move_window(workspace))
 end
 
 -- Repair the remaining Omarchy 4.0.0 defaults whose code:N keys register as

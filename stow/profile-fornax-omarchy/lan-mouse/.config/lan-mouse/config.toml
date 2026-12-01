@@ -1,6 +1,6 @@
 # Lan Mouse peer config for fornax (Omarchy is the primary seat).
-# The MacBook (lamac) sits to the RIGHT of this machine: move the cursor off
-# the right edge to control it. Pairing workflow and troubleshooting:
+# The MacBook (lamac) sits to the LEFT of this machine: move the cursor off
+# the left edge of the Philips monitor to control it. Pairing workflow:
 # docs/kvm-sharing.md.
 #
 # NOTE: the Lan Mouse GUI saves through the stow symlink and rewrites this
@@ -23,7 +23,7 @@ port = 4242
 # IP at each new site — or its Tailscale 100.x.y.z once, which works
 # everywhere. The hostname is a label plus a plain-DNS attempt.
 hostname = "lamac"
-position = "right"
+position = "left"
 activate_on_startup = true
-ips = ["192.168.145.167"]
+ips = ["192.168.145.233"]
 port = 4242
