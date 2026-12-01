@@ -17,6 +17,10 @@ desktoppr
 # direction via stowed ~/.config/linearmouse/linearmouse.json
 linearmouse
 
+# Source-aware Lan Mouse scroll scaling/reversal on macOS. LinearMouse cannot
+# distinguish third-party synthetic events from its last active HID device.
+hammerspoon
+
 # fonts
 font-jetbrains-mono-nerd-font
 font-fira-code-nerd-font

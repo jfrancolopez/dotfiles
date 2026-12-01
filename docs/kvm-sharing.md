@@ -83,6 +83,15 @@ warning. Two strategies, combinable:
   gui/$(id -u)/com.dotfiles.lanmouse`. `dotfiles update`/`doctor` warn while
   the grant is missing.
 - Logs: `~/Library/Logs/dotfiles/lanmouse.{out,err}.log`.
+- Linux-to-Mac remote scrolling is source-filtered by the stowed Hammerspoon
+  config. It scales only CGEvents posted by the local `lan-mouse` process and
+  can reverse them without changing the Mac's physical mouse or trackpad.
+  Tune `remoteScrollScale` and `remoteVerticalReversed` in
+  `stow/os-macos/hammerspoon/.hammerspoon/init.lua`, then reload Hammerspoon.
+  On macOS 27, grant Hammerspoon access under Privacy & Security -> Device
+  Control and Data Access (formerly Accessibility). LinearMouse is configured
+  to bypass events posted by other applications so the two event taps do not
+  process the same remote scroll twice.
 - The bundle also ships a menu-bar GUI (open `/Applications/Lan Mouse.app`).
   Stop the managed daemon first or the port is taken:
   `launchctl bootout gui/$(id -u)/com.dotfiles.lanmouse`; re-enable with
@@ -180,6 +189,12 @@ remote clipboard writes received from KDE Connect.
   in lan-mouse or this repo.
 - Other macOS-side issues (modifier injection quirks, Caps Lock) are tracked
   upstream in lan-mouse #450 / PR #460; bump the pin when a release ships.
+- Extremely slow Linux-to-Mac scrolling on v0.11.0 can come from the macOS
+  emulation backend truncating high-resolution `value120` deltas. The current
+  `main-69958c6` pre-release fixes macOS scroll direction but not that magnitude
+  loss, so it is not an upgrade fix for this symptom. Upstream PR #500 adds an
+  accumulator but remains unreleased; do not change the pin until a matching
+  prebuilt release can be installed on every peer.
 
 ## Rejected Alternatives (July 2026)
 
