@@ -227,3 +227,4 @@ for workspace = 1, 5 do
   unbind("SUPER + " .. tostring(workspace))
 end
 unbind("SUPER + SHIFT + P")
+unbind("SUPER + CTRL + Z")

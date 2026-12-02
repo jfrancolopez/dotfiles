@@ -120,10 +120,10 @@ is not consumed by window resizing:
 ## Font and text zoom
 
 `Super+plus/minus` is intentionally not implemented as global font/text zoom.
-Hyprland can resize windows globally, but text zoom is app-specific. Omarchy has
-a compositor cursor zoom binding (`Super+Ctrl+Z`), terminal font settings, and
-theme/font commands, but no stable app-aware command that means "increase text
-size in whatever app is focused".
+Hyprland can resize windows globally, but text zoom is app-specific. The
+Omarchy compositor cursor zoom binding (`Super+Ctrl+Z`) is intentionally
+disabled here, while terminal font settings and theme/font commands remain
+available.
 
 This repo does not use `wtype`, `ydotool`, or other global key injection hacks
 to fake browser or terminal zoom. Add app-specific native bindings later only
