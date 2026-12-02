@@ -146,16 +146,8 @@ end
 
 bind_exec("SUPER + SHIFT + 4", "Region screenshot", "omarchy-capture-screenshot region")
 
--- Recreate the switch bindings with symbolic number-row keys while preserving
--- Omarchy's per-monitor workspace slots.
-for workspace = 1, 10 do
-  local key = workspace == 10 and "0" or tostring(workspace)
-  if workspace > 5 then
-    o.bind("SUPER + " .. key, "Switch to workspace " .. workspace, o.workspaces.focus(workspace))
-  end
-end
-
-for workspace = 1, 4 do
+-- Ctrl+1..9 select the focused monitor's per-monitor workspace slots.
+for workspace = 1, 9 do
   local key = tostring(workspace)
   unbind("CTRL + " .. key)
   unbind("CTRL + SHIFT + " .. key)
@@ -226,5 +218,9 @@ o.window("^omarchy-quake-terminal$", { opacity = "0.97 0.94" })
 for workspace = 1, 5 do
   unbind("SUPER + " .. tostring(workspace))
 end
+for workspace = 6, 9 do
+  unbind("SUPER + " .. tostring(workspace))
+end
+unbind("SUPER + 0")
 unbind("SUPER + SHIFT + P")
 unbind("SUPER + CTRL + Z")

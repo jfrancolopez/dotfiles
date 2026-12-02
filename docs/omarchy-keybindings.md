@@ -43,10 +43,10 @@ movement are not disabled by this override.
 
 ## Workspace Switching
 
-These match the working Fornax split from the pre-Omarchy-4 config: workspaces
-1-4 use plain `Ctrl`, and workspaces 5-8 use `Ctrl+Super`. On Fornax, because
-Alt/Super are swapped, `Ctrl+Alt+1-4` is also bound as a physical-Super alias
-for workspaces 5-8.
+Workspaces 1-9 use plain `Ctrl`, with per-monitor workspace slots preserved.
+On Fornax, the older `Ctrl+Super`/`Ctrl+Alt` aliases for workspaces 5-8 are
+also retained.
+Plain `Super+0..9` workspace switching is intentionally disabled.
 
 | Keys | Action |
 |---|---|
@@ -54,6 +54,11 @@ for workspaces 5-8.
 | `Ctrl+2` | Workspace 2 |
 | `Ctrl+3` | Workspace 3 |
 | `Ctrl+4` | Workspace 4 |
+| `Ctrl+5` | Workspace 5 |
+| `Ctrl+6` | Workspace 6 |
+| `Ctrl+7` | Workspace 7 |
+| `Ctrl+8` | Workspace 8 |
+| `Ctrl+9` | Workspace 9 |
 | `Ctrl+Super+1` / `Ctrl+Alt+1` | Workspace 5 |
 | `Ctrl+Super+2` / `Ctrl+Alt+2` | Workspace 6 |
 | `Ctrl+Super+3` / `Ctrl+Alt+3` | Workspace 7 |
@@ -67,6 +72,11 @@ The Shift variants move the focused window and follow it:
 | `Ctrl+Shift+2` | Move window to workspace 2 |
 | `Ctrl+Shift+3` | Move window to workspace 3 |
 | `Ctrl+Shift+4` | Move window to workspace 4 |
+| `Ctrl+Shift+5` | Move window to workspace 5 |
+| `Ctrl+Shift+6` | Move window to workspace 6 |
+| `Ctrl+Shift+7` | Move window to workspace 7 |
+| `Ctrl+Shift+8` | Move window to workspace 8 |
+| `Ctrl+Shift+9` | Move window to workspace 9 |
 | `Ctrl+Super+Shift+1` / `Ctrl+Alt+Shift+1` | Move window to workspace 5 |
 | `Ctrl+Super+Shift+2` / `Ctrl+Alt+Shift+2` | Move window to workspace 6 |
 | `Ctrl+Super+Shift+3` / `Ctrl+Alt+Shift+3` | Move window to workspace 7 |
