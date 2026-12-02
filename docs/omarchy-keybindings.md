@@ -79,8 +79,9 @@ The Shift variants move the focused window and follow it:
 | `Super+A` / `Alt+A` | Terminal-aware select all |
 | `Super+C` / `Alt+C` | Omarchy universal copy / swapped-modifier alias |
 | `Super+V` / `Alt+V` | Omarchy universal paste / swapped-modifier alias |
-| `Super+W` / `Alt+W` | Close window/tab |
-| `Super+Q` / `Alt+Q` | Quit app |
+| `Super+W` / `Alt+W` | Passed to the focused application |
+| `Super+Q` / `Alt+Q` | Quit app (all windows) |
+| `Ctrl+W` | Close focused window |
 | `Super+Shift+V` / `Alt+Shift+V` | Clipboard manager |
 | `Super+Return` / `Alt+Return` | Default terminal via `omarchy-launch-terminal` |
 
