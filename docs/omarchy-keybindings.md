@@ -102,20 +102,13 @@ Ghostty is the default terminal through both `$TERMINAL=ghostty` and
 
 | Keys | Action |
 |---|---|
-| `Ctrl+equal` | Horizontal resize with Hyprland `resizeactive 100 0` |
-| `Ctrl+plus` | Same as `Ctrl+equal` on common Linux keyboard layouts |
-| `Ctrl+minus` | Horizontal resize with Hyprland `resizeactive -100 0` |
+| `Ctrl+equal` / `Ctrl+plus` | Grow the focused tiled window |
+| `Ctrl+minus` | Shrink the focused tiled window |
 
 `plus` is usually `Shift+equal`, so both `Ctrl+equal` and `Ctrl+Shift+equal`
-are bound. The Lua configuration uses symbolic keys because Omarchy 4.0.0's
-`code:N` bindings register as blank keys under Hyprland 0.56.
-
-This uses Omarchy 4's native Lua window-resize dispatcher. It is predictable
-and works globally, but it is directional: in
-some layouts the visual effect is tied to the active window's position in the
-split tree rather than a universal app-level "make this larger" operation. If
-that proves wrong for daily use, the next safe variant to test is Hyprland's
-`splitratio` dispatcher.
+are bound. The Lua implementation detects the adjacent horizontal or vertical
+split and reverses the delta when needed, so plus/minus keep the same meaning
+for the left/right and top/bottom windows.
 
 The old Omarchy resize bindings are intentionally disabled so `Super+plus/minus`
 is not consumed by window resizing:
