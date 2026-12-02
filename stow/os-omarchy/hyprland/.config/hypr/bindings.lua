@@ -216,3 +216,11 @@ o.window("^(omarchy-quick-notes|omarchy-todo-drawer|omarchy-quake-terminal)$", {
 o.window("^omarchy-quick-notes$", { opacity = "0.96 0.92" })
 o.window("^omarchy-todo-drawer$", { opacity = "0.96 0.92" })
 o.window("^omarchy-quake-terminal$", { opacity = "0.97 0.94" })
+
+-- Keep personal keybinding policy after all Omarchy defaults and app bindings.
+-- This module is loaded after default.hypr.omarchy, so upgrades cannot restore
+-- these shortcuts over the user's choices.
+for workspace = 1, 5 do
+  unbind("SUPER + " .. tostring(workspace))
+end
+unbind("SUPER + SHIFT + P")
