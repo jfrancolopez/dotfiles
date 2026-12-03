@@ -1855,7 +1855,10 @@ oled_run_action() {
   case "$action" in
     dim) brightnessctl -s set 10 ;;
     lock) omarchy-system-lock ;;
-    screensaver) pidof hyprlock >/dev/null 2>&1 || omarchy-launch-screensaver ;;
+    screensaver)
+      oled_screensaver_blocked && return 0
+      pidof hyprlock >/dev/null 2>&1 || omarchy-launch-screensaver
+      ;;
     display-off) hypr_dpms off ;;
     suspend) systemctl suspend ;;
     *) return 1 ;;
@@ -1873,6 +1876,25 @@ oled_run_resume() {
 
 oled_idle_blocked() {
   [[ -f "${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/indicators/stay-awake" ]]
+}
+
+oled_screensaver_blocked() {
+  local lock_state monitors
+
+  # The Omarchy lock is a Quickshell session lock, not hyprlock. Launching the
+  # terminal-based OLED saver over an already locked session wakes DPMS-off
+  # external displays and creates a lock/screensaver loop.
+  if command -v omarchy-hyprland-session-locked >/dev/null 2>&1; then
+    omarchy-hyprland-session-locked >/dev/null 2>&1
+    lock_state=$?
+    case "$lock_state" in
+      0|2) return 0 ;;
+    esac
+  fi
+
+  monitors="$(hyprctl monitors -j 2>/dev/null || true)"
+  [[ -n "$monitors" ]] || return 0
+  jq -e 'length > 0 and all(.[]; .dpmsStatus == false)' <<<"$monitors" >/dev/null 2>&1
 }
 
 oled_internal_event() {
