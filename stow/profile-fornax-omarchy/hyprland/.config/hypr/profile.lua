@@ -2,6 +2,9 @@
 
 hl.config({ misc = { vrr = 1 } })
 
+-- Keep captured keyboard emulation alive across fcitx5/modifier changes.
+hl.config({ input_capture = { capture_modifiers = true } })
+
 o.exec_on_start("sh -lc 'sleep 1; powerprofilesctl set balanced'")
 o.exec_on_start("sh -lc 'command -v hypridle >/dev/null || exit 0; mkdir -p ~/.local/state/omarchy/indicators; : > ~/.local/state/omarchy/indicators/stay-awake; exec hypridle'")
 o.exec_on_start("sh -lc 'systemctl --user daemon-reload; systemctl --user start dotfiles-workstation-inhibit.service'")
