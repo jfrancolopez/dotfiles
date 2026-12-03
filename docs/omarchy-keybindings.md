@@ -91,7 +91,8 @@ The Shift variants move the focused window and follow it:
 | `Super+V` / `Alt+V` | Omarchy universal paste / swapped-modifier alias |
 | `Super+W` / `Alt+W` | Passed to the focused application |
 | `Super+Q` / `Alt+Q` | Quit app (all windows) |
-| `Ctrl+W` | Close focused window |
+| `Ctrl+W` | Passed to the focused application (including Windows RDP) |
+| `Ctrl+Shift+W` | Close focused Linux window |
 | `Super+Shift+V` / `Alt+Shift+V` | Clipboard manager |
 | `Super+Return` / `Alt+Return` | Default terminal via `omarchy-launch-terminal` |
 

@@ -53,7 +53,8 @@ unbind("ALT + C")
 unbind("ALT + V")
 unbind("SUPER + Q")
 unbind("ALT + Q")
--- Leave Super/Alt+W available to browsers and other applications.
+-- Leave Ctrl/Super/Alt+W available to applications, including the Windows RDP
+-- session. Use Ctrl+Shift+W for closing the focused Linux window.
 unbind("SUPER + W")
 unbind("ALT + W")
 unbind("CTRL + W")
@@ -73,7 +74,7 @@ o.bind("ALT + C", "Universal copy", universal_shortcut("CTRL", "C", "CTRL", "Ins
 o.bind("ALT + V", "Universal paste", universal_shortcut("CTRL", "V", "SHIFT", "Insert"))
 bind_exec("SUPER + Q", "Quit app", "omarchy-quit-app")
 bind_exec("ALT + Q", "Quit app", "omarchy-quit-app")
-bind_exec("CTRL + W", "Close window", "omarchy-close-window")
+bind_exec("CTRL + SHIFT + W", "Close window", "omarchy-close-window")
 bind_exec("SUPER + SHIFT + V", "Clipboard manager", "omarchy-shell shell toggle omarchy.clipboard")
 bind_exec("ALT + SHIFT + V", "Clipboard manager", "omarchy-shell shell toggle omarchy.clipboard")
 bind_exec("SUPER + SHIFT + N", "Quick capture", "omarchy-launch-terminal --title='Quick capture' -- omarchy-notes-capture")

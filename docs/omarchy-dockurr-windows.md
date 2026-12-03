@@ -17,14 +17,18 @@ The reusable Dockurr launcher lives in the Omarchy stow layer:
 
 ```text
 stow/os-omarchy/windows-dockurr/.local/bin/omarchy-windows-dockurr-rdp
+stow/os-omarchy/windows-dockurr/.local/bin/omarchy-windows-dockurr-select
 stow/os-omarchy/windows-dockurr/.local/share/applications/windows-vm.desktop
+stow/os-omarchy/windows-dockurr/.local/share/applications/windows-vm-device-selector.desktop
 ```
 
 After `dotfiles apply`, these appear as:
 
 ```text
 ~/.local/bin/omarchy-windows-dockurr-rdp
+~/.local/bin/omarchy-windows-dockurr-select
 ~/.local/share/applications/windows-vm.desktop
+~/.local/share/applications/windows-vm-device-selector.desktop
 ```
 
 The desktop entry intentionally uses the user-owned wrapper instead of editing
@@ -113,6 +117,60 @@ using supported FreeRDP 3 options:
 
 It passes arguments through FreeRDP `/args-from:stdin` so the password is not
 shown in the process list.
+
+## Redirect Camera, Microphone, Or USB
+
+Install just the Windows launchers from the repository, even if another
+dotfiles package has a stow conflict:
+
+```bash
+cd ~/dotfiles
+stow --dir="$PWD/stow/os-omarchy" --target="$HOME" windows-dockurr
+command -v omarchy-windows-dockurr-select
+```
+
+**For a USB device:**
+
+1. Plug the device into Linux. If Windows is already open over RDP, close the
+   RDP window and leave Windows running.
+2. Search the app launcher for **Windows (choose devices)** and choose
+   **USB device**, or go straight to the USB list with
+   `omarchy-windows-dockurr-select --usb`.
+3. Pick the device and check Device Manager or the Windows app that uses it.
+   To select a different device, close the RDP window and run the selector
+   again. The selector keeps the VM running by default.
+
+**For the WB3023:** Choose **Camera + microphone**, or run
+`omarchy-windows-dockurr-select --meeting`, then select the WB3023 in both
+lists. This uses the camera and audio channels instead of claiming the whole
+USB device.
+
+The underlying launcher also accepts explicit device arguments:
+
+```bash
+omarchy-windows-dockurr-rdp launch --keep-alive \
+  --camera-device usb-0000:80:14.0-6 \
+  --microphone-device alsa_input.usb-Wistron_Tech._Inc._Dell_Webcam_WB3023_JP1P245B004L-02.analog-stereo
+```
+
+The generic USB picker uses FreeRDP's MS-RDPEUSB channel. It lists connected
+devices without limiting the list to cameras and microphones. The Linux user
+needs read/write access to the device's `/dev/bus/usb/...` node, and the Windows
+RDP session must support USB redirection. Seeing a device in the picker does
+not guarantee Windows can use it. When redirection succeeds, Linux may lose
+access to the device during that RDP session; use a spare device to test
+keyboards and mice. The USB picker leaves the separate RDP microphone channel
+off.
+
+For direct USB selection, the wrapper accepts `--usb-address BUS:DEV` using
+the decimal values from `lsusb`, or `--usb-device VID:PID`. Repeat the same
+option to request more than one device. For a USB drive where you only need
+files, copy them into the existing `~/Windows` shared folder.
+
+Do not add `-device usb-host` to the protected Compose file for this workflow.
+Dockurr's static USB passthrough requires a container restart and Omarchy
+intentionally keeps that Compose file root-owned. Dynamic QEMU USB hot-plugging
+is not currently exposed by the Omarchy command.
 
 If glyph caching causes visual artifacts, edit the stowed wrapper and remove
 `glyph:on` from the `/cache:` option, then run `dotfiles apply`.

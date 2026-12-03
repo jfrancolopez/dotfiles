@@ -1,0 +1,232 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+rdp_launcher="${HOME}/.local/bin/omarchy-windows-dockurr-rdp"
+keep_alive=true
+mode=""
+
+usage() {
+  cat <<'EOF'
+Usage: omarchy-windows-dockurr-select [--keep-alive|--no-keep-alive]
+       omarchy-windows-dockurr-select [--meeting|--camera|--microphone|--usb]
+
+Choose a local camera, microphone, or USB device and launch the Dockurr Windows
+VM through FreeRDP. Camera and microphone redirection do not require changing
+the protected Dockurr container.
+EOF
+}
+
+die() {
+  printf 'err %s\n' "$*" >&2
+  command -v notify-send >/dev/null 2>&1 &&
+    notify-send -u critical "Windows VM" "$*"
+  exit 1
+}
+
+require_cmd() {
+  command -v "$1" >/dev/null 2>&1 || die "missing command: $1"
+}
+
+choose() {
+  local prompt="$1"
+  shift
+  local item selection number
+  local -a options=("$@")
+  local -a labels=()
+
+  for item in "${options[@]}"; do
+    labels+=("${item%%$'\t'*}")
+  done
+
+  if command -v omarchy-menu-select >/dev/null 2>&1; then
+    # Plain labels keep Omarchy from rendering a second line over the first.
+    selection=$(printf '%s\n' "${labels[@]}" |
+      omarchy-menu-select "$prompt" -- --width 900) || exit 1
+  elif command -v gum >/dev/null 2>&1; then
+    selection=$(printf '%s\n' "${labels[@]}" | gum choose --header "$prompt") || exit 1
+  else
+    printf '%s\n' "$prompt" >&2
+    for number in "${!labels[@]}"; do
+      printf '  %d) %s\n' "$((number + 1))" "${labels[number]}" >&2
+    done
+    read -r -p "Choose 1-$#: " number || exit 1
+    if ! [[ $number =~ ^[1-9][0-9]{0,8}$ ]] || ((number > $#)); then
+      die "invalid selection"
+    fi
+    selection="${labels[number - 1]}"
+  fi
+
+  for number in "${!labels[@]}"; do
+    if [[ $selection == "${labels[number]}" ]]; then
+      item=${options[number]}
+      printf '%s\n' "${item#*$'\t'}"
+      return
+    fi
+  done
+  die "menu returned an invalid selection"
+}
+
+camera_options() {
+  local video report card bus
+  local -A seen_bus=()
+
+  for video in /dev/video*; do
+    [[ -c $video ]] || continue
+    report=$(v4l2-ctl --device="$video" --all 2>/dev/null || true)
+    [[ $report == *"Video Capture"* ]] || continue
+    card=$(sed -n 's/^[[:space:]]*Card type[[:space:]]*:[[:space:]]*//p' <<<"$report" | head -n1)
+    bus=$(sed -n 's/^[[:space:]]*Bus info[[:space:]]*:[[:space:]]*//p' <<<"$report" | head -n1)
+    [[ -n $card && -n $bus ]] || continue
+    [[ -z ${seen_bus[$bus]:-} ]] || continue
+    seen_bus[$bus]=1
+    printf '%s\t%s\n' "$card ($video)" "$bus"
+  done
+}
+
+microphone_options() {
+  LC_ALL=C pactl list sources 2>/dev/null | awk '
+    /^Source #/ { index_label = $2; source = "" }
+    /^[[:space:]]*Name: / { source = $2 }
+    /^[[:space:]]*Description: / && source != "" && source !~ /\.monitor$/ {
+      sub(/^[[:space:]]*Description: /, "")
+      printf "%s (%s)\t%s\n", $0, index_label, source
+    }
+  '
+}
+
+usb_options() {
+  local line bus device vid pid description
+  while IFS= read -r line; do
+    if [[ $line =~ ^Bus[[:space:]]+([0-9]+)[[:space:]]+Device[[:space:]]+([0-9]+):[[:space:]]ID[[:space:]]([[:xdigit:]]{4}):([[:xdigit:]]{4})[[:space:]]*(.*)$ ]]; then
+      bus="${BASH_REMATCH[1]}"
+      device="${BASH_REMATCH[2]}"
+      vid="${BASH_REMATCH[3],,}"
+      pid="${BASH_REMATCH[4],,}"
+      description="${BASH_REMATCH[5]}"
+      [[ $vid != 1d6b ]] || continue
+      printf '%s (%s:%s, %s:%s)\t%s:%s\n' \
+        "${description:-USB device}" "$vid" "$pid" "$bus" "$device" "$bus" "$device"
+    fi
+  done < <(lsusb)
+}
+
+choose_camera() {
+  local -a options=()
+  mapfile -t options < <(camera_options)
+  ((${#options[@]} > 0)) || die "no V4L camera devices found"
+  choose "Choose camera to redirect" "${options[@]}"
+}
+
+choose_microphone() {
+  local -a options=()
+  mapfile -t options < <(microphone_options)
+  ((${#options[@]} > 0)) || die "no microphone sources found"
+  choose "Choose microphone to redirect" "${options[@]}"
+}
+
+choose_usb() {
+  local -a options=()
+  mapfile -t options < <(usb_options)
+  ((${#options[@]} > 0)) || die "no USB devices found"
+  choose "Choose USB device for RDP redirection" "${options[@]}"
+}
+
+launch() {
+  local mode="$1" selected_device
+  local -a lifecycle_args=()
+  if [[ $keep_alive == true ]]; then
+    lifecycle_args+=(--keep-alive)
+  else
+    lifecycle_args+=(--no-keep-alive)
+  fi
+
+  case "$mode" in
+    default)
+      exec "$rdp_launcher" launch "${lifecycle_args[@]}"
+      ;;
+    camera)
+      require_cmd v4l2-ctl
+      selected_device=$(choose_camera)
+      exec "$rdp_launcher" launch "${lifecycle_args[@]}" --camera-device "$selected_device"
+      ;;
+    meeting)
+      require_cmd v4l2-ctl
+      require_cmd pactl
+      local camera microphone
+      camera=$(choose_camera)
+      microphone=$(choose_microphone)
+      exec "$rdp_launcher" launch "${lifecycle_args[@]}" \
+        --camera-device "$camera" --microphone-device "$microphone"
+      ;;
+    microphone)
+      require_cmd pactl
+      selected_device=$(choose_microphone)
+      exec "$rdp_launcher" launch "${lifecycle_args[@]}" --microphone-device "$selected_device"
+      ;;
+    usb)
+      require_cmd lsusb
+      selected_device=$(choose_usb)
+      local usb_node="/dev/bus/usb/${selected_device%:*}/${selected_device#*:}"
+      [[ -c $usb_node ]] || die "USB device disconnected; plug it in and select it again"
+      [[ -r $usb_node && -w $usb_node ]] ||
+        die "No read/write access to $usb_node. This device needs a device-specific Linux USB permission before FreeRDP can redirect it."
+      exec "$rdp_launcher" launch "${lifecycle_args[@]}" \
+        --usb-address "$selected_device" --no-microphone
+      ;;
+    *)
+      die "unknown selection mode: $mode"
+      ;;
+  esac
+}
+
+while (($# > 0)); do
+  case "$1" in
+    --keep-alive|-k)
+      keep_alive=true
+      shift
+      ;;
+    --no-keep-alive)
+      keep_alive=false
+      shift
+      ;;
+    --camera)
+      mode=camera
+      shift
+      ;;
+    --microphone|--mic)
+      mode=microphone
+      shift
+      ;;
+    --meeting)
+      mode=meeting
+      shift
+      ;;
+    --usb)
+      mode=usb
+      shift
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    *)
+      die "unknown argument: $1"
+      ;;
+  esac
+done
+
+require_cmd "$rdp_launcher"
+
+if [[ -n $mode ]]; then
+  launch "$mode"
+fi
+
+mode_options=(
+  $'Windows with default inputs\tdefault'
+  $'Camera + microphone\tmeeting'
+  $'Camera\tcamera'
+  $'Microphone\tmicrophone'
+  $'USB device\tusb'
+)
+mode=$(choose "Windows VM device redirection" "${mode_options[@]}")
+launch "$mode"

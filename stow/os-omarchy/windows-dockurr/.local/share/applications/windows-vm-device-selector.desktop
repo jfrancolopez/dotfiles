@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Windows (choose devices)
+Comment=Connect to Dockurr Windows with a selected camera, microphone, or USB device
+Exec=uwsm app -- omarchy-windows-dockurr-select --keep-alive
+Icon=/home/jfranco/.local/share/applications/icons/windows.png
+Terminal=false
+Type=Application
+Categories=System;Emulator;
+Keywords=windows;vm;rdp;camera;microphone;usb;
