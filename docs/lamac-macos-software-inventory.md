@@ -237,6 +237,16 @@ verify that you still want each extra before running it.
 The 106 leaf formulae are listed below. `Dotfiles` identifies whether each one
 is part of the rebuild baseline; rows marked `Extra` are manual additions.
 
+### Dotfiles-managed formulae (rebuild baseline)
+
+| Layer | Formulae |
+| --- | --- |
+| `global` | `git`, `stow`, `tmux`, `fzf`, `fd`, `ripgrep`, `jq`, `bat`, `eza`, `fastfetch`, `btop`, `htop`, `ncdu`, `git-delta`, `direnv`, `tldr`, `neovim`, `zsh`, `curl`, `bash`, `wget`, `nano` |
+| `os-macos` | `shellcheck`, `atuin`, `zoxide`, `yazi`, `age`, `msmtp`, `restic`, `rsync`, `telnet`, `dbus`, `terminal-notifier`, `caarlos0/tap/timer`, `mas`, `duti`, `felixkratz/formulae/borders`, `docker`, `helm`, `kubernetes-cli`, `kubectx`, `pip-tools`, `pipx`, `virtualenv`, `yt-dlp`, `anomalyco/tap/opencode` |
+| `profile-lamac-macos` | `tailscale` |
+
+### Full formula version lookup
+
 | Formula (installed version) | What it does | Dotfiles | Reinstall |
 | --- | --- | --- | --- |
 | [`adwaita-icon-theme`](https://formulae.brew.sh/formula/adwaita-icon-theme) (51.0) | GNOME/GTK icon theme. | Extra | `brew install adwaita-icon-theme` |
