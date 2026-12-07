@@ -136,3 +136,4 @@ fi
 export PATH="$PATH:/home/jfranco/.lmstudio/bin"
 # End of LM Studio CLI section
 
+export PATH="$PATH:$HOME/go/bin"

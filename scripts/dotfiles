@@ -974,7 +974,10 @@ configure_macos_declared_services() {
   configure_macos_lanmouse "$dry" || true
   # The KDE Connect app does not reliably (re)spawn its discovery daemon, so
   # kdeconnectd is managed like the other dotfiles daemons.
-  package_declared_short kde-connect && configure_macos_dotfiles_launchagent "$dry" kdeconnectd kdeconnectd "/Applications/KDE Connect.app" || true
+  if package_declared_short kde-connect; then
+    configure_macos_dotfiles_launchagent "$dry" kdeconnectd kdeconnectd "/Applications/KDE Connect.app" || true
+    configure_macos_dotfiles_launchagent "$dry" kdeconnect "KDE Connect" "/Applications/KDE Connect.app" || true
+  fi
   configure_macos_clipboard_notify "$dry" || true
   configure_macos_dock_defaults "$dry"
   configure_macos_finder_defaults "$dry"
@@ -1012,7 +1015,7 @@ configure_macos_trusted_taps() {
 }
 
 configure_macos_tailscale() {
-  local dry="$1" tailscaled_cmd
+  local dry="$1" tailscaled_cmd daemon_needs_repair=0
   if [[ -d /Applications/Tailscale.app ]]; then
     warn "Tailscale.app is installed; remove it before enabling the Homebrew tailscaled daemon"
     warn "  delete /Applications/Tailscale.app, approve VPN profile removal, then rerun dotfiles update"
@@ -1033,13 +1036,20 @@ configure_macos_tailscale() {
     return 0
   fi
   if _macos_tailscale_daemon_installed; then
-    if _macos_tailscale_daemon_running; then
+    if ! _macos_tailscale_daemon_matches_brew; then
+      daemon_needs_repair=1
+      warn "Tailscale system daemon is older than the Homebrew formula"
+      warn "  run: sudo \"$tailscaled_cmd\" install-system-daemon"
+    elif _macos_tailscale_daemon_running; then
       ok "Tailscale system daemon running"
     else
       warn "Tailscale system daemon installed but not running"
       warn "  run: sudo \"$tailscaled_cmd\" install-system-daemon"
+      return 0
     fi
-    return 0
+    if [[ "$daemon_needs_repair" -eq 0 ]]; then
+      return 0
+    fi
   fi
 
   if [[ "$dry" -eq 1 ]]; then
@@ -2972,6 +2982,7 @@ cmd_doctor() {
     if package_declared_short kde-connect; then
       _macos_dbus_session_doctor || failed=1
       _macos_dotfiles_launchagent_doctor kdeconnectd kdeconnectd || failed=1
+      _macos_dotfiles_launchagent_doctor kdeconnect 'KDE Connect' || failed=1
       _kdeconnect_cli_doctor || failed=1
     fi
     _clipboard_notify_doctor || failed=1
@@ -3094,6 +3105,7 @@ cmd_status() {
       _macos_dotfiles_launchagent_status hammerspoon Hammerspoon
       _macos_dbus_session_status
       _macos_dotfiles_launchagent_status kdeconnectd kdeconnectd
+      _macos_dotfiles_launchagent_status kdeconnect 'KDE Connect'
       _macos_ladomum_resolver_status
       _lanmouse_status
       _kdeconnect_devices_status
@@ -4052,10 +4064,12 @@ _tailscale_macos_cli() {
 }
 
 _macos_tailscaled_cmd() {
-  if command -v tailscaled >/dev/null 2>&1; then
-    command -v tailscaled
+  if [[ -x "$(_macos_brew_prefix)/opt/tailscale/bin/tailscaled" ]]; then
+    printf '%s\n' "$(_macos_brew_prefix)/opt/tailscale/bin/tailscaled"
   elif [[ -x "$(_macos_brew_prefix)/bin/tailscaled" ]]; then
     printf '%s\n' "$(_macos_brew_prefix)/bin/tailscaled"
+  elif command -v tailscaled >/dev/null 2>&1; then
+    command -v tailscaled
   fi
 }
 
@@ -4066,6 +4080,19 @@ _macos_tailscale_daemon_installed() {
 
 _macos_tailscale_daemon_running() {
   launchctl print system/com.tailscale.tailscaled 2>/dev/null | grep -q 'state = running'
+}
+
+_macos_tailscale_daemon_program() {
+  launchctl print system/com.tailscale.tailscaled 2>/dev/null |
+    sed -n 's/^[[:space:]]*program = //p' | sed -n '1p'
+}
+
+_macos_tailscale_daemon_matches_brew() {
+  local daemon_program expected_program
+  daemon_program="$(_macos_tailscale_daemon_program)"
+  expected_program="$(_macos_brew_prefix)/opt/tailscale/bin/tailscaled"
+  [[ -x "$daemon_program" && -x "$expected_program" ]] || return 1
+  cmp -s "$daemon_program" "$expected_program"
 }
 
 _macos_tailscale_doctor() {
@@ -4084,6 +4111,11 @@ _macos_tailscale_doctor() {
   fi
   if ! _macos_tailscale_daemon_installed; then
     warn "Tailscale system daemon missing; run: sudo \"$tailscaled_cmd\" install-system-daemon"
+    return 1
+  fi
+  if ! _macos_tailscale_daemon_matches_brew; then
+    warn "Tailscale system daemon does not match the Homebrew formula"
+    warn "run: sudo \"$tailscaled_cmd\" install-system-daemon"
     return 1
   fi
   if _macos_tailscale_daemon_running; then

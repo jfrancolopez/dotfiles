@@ -18,6 +18,9 @@ packages/os-macos/{brew,cask}.txt
 packages/profile-lamac-macos/{brew,cask}.txt
 ```
 
+The current app and CLI inventory, package sources, and copy-paste reinstall
+commands are in [`lamac-macos-software-inventory.md`](lamac-macos-software-inventory.md).
+
 Formulae go in `brew.txt`; GUI apps and fonts go in `cask.txt`.
 
 ## Terminal

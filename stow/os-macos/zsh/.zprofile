@@ -1,3 +1,8 @@
+# Docker Desktop installs CLI helpers here when enabled.
+if [[ -d "$HOME/.docker/bin" ]]; then
+  export PATH="$PATH:$HOME/.docker/bin"
+fi
+
 # ~/.zprofile - managed by dotfiles (stow/os-macos/zsh).
 # Machine-specific PATH/init lines belong in ~/.config/shell/env.local
 # (sourced by env.sh) - never edit this file locally.

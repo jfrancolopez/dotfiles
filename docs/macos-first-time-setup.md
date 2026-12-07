@@ -3,6 +3,9 @@
 This is the rebuild path for a fresh personal Mac. Homebrew is the only manual
 package prerequisite; bootstrap will not install Homebrew for you.
 
+For the installed-app snapshot, sources, and manual reinstall commands, see
+[`lamac-macos-software-inventory.md`](lamac-macos-software-inventory.md).
+
 ## 1. Install Homebrew
 
 Install from:

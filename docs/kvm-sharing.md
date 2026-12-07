@@ -128,10 +128,10 @@ cask), and it also brings file drops between peers.
 the stowed `kdeconnectd.service` (kdeconnectd does not start reliably under
 Hyprland) and offers the ufw rules (1714:1764 tcp+udp, needed for incoming
 discovery regardless of the peer's firewall state); on macOS it runs
-kdeconnectd via the `com.dotfiles.kdeconnectd` LaunchAgent (the app does not
-reliably respawn it). macOS KDE Connect also needs the Homebrew D-Bus session
-bus; `dotfiles update` loads the `org.freedesktop.dbus-session` LaunchAgent
-before loading `kdeconnectd`.
+kdeconnectd via the `com.dotfiles.kdeconnectd` LaunchAgent and the menu-bar UI
+via `com.dotfiles.kdeconnect` (the app does not reliably respawn its daemon).
+macOS KDE Connect also needs the Homebrew D-Bus session bus; `dotfiles update`
+loads the `org.freedesktop.dbus-session` LaunchAgent before loading KDE Connect.
 
 One-time pairing per machine pair:
 
