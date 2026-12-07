@@ -23,7 +23,8 @@ dotfiles screen off
 ```
 
 This sends Hyprland DPMS off immediately. It does not change Omarchy's Stay
-Awake toggle and it does not inhibit sleep. Any local keyboard, mouse, touchpad,
+Awake toggle or add an away-mode inhibitor. Fornax's permanent workstation
+policy still blocks suspend and hibernate. Any local keyboard, mouse, touchpad,
 or lan-mouse input can wake the panel again.
 
 If you are switching to another machine and want to prevent lan-mouse input from
@@ -61,6 +62,28 @@ Quick screen-off variations:
 | `dotfiles screen on --resume-lanmouse` | Turns displays on and starts lan-mouse. | You paused KVM sharing earlier. |
 | `dotfiles screen status` | Shows DPMS, lan-mouse, and Stay Awake state. | Check what mode the machine is in. |
 
+## Always-On Workstation Mode
+
+Fornax is configured as an always-on workstation. The Omarchy top-bar coffee-cup
+toggle (`Stay Awake`) controls the idle lock, screensaver, dim, and display-off
+listeners in the Fornax profile. While it is enabled, the custom idle actions
+are skipped.
+
+The profile also runs a user systemd inhibitor that blocks suspend, hibernate,
+and lid-triggered sleep on AC and battery. This keeps SSH, Tailscale, tmux, and
+local services available. It can increase battery drain if the charger is
+disconnected.
+
+At the end of the workday, run:
+
+```bash
+dotfiles workstation end
+```
+
+This disables Stay Awake, locks the session, and turns the displays off. The
+next keyboard or mouse event wakes the displays and shows the lock screen.
+Unlock the session and re-enable the coffee-cup toggle for the next workday.
+
 If this is the first time after adding a new model, run the LLM checks before
 `dotfiles away on`:
 
@@ -88,7 +111,7 @@ Away mode variations:
 | --- | --- | --- |
 | `dotfiles away on` | Enables OLED protection, starts sleep/idle inhibitor, locks, turns display off, keeps lan-mouse as-is. | Long remote session where KVM sharing should remain available. |
 | `dotfiles away on --pause-lanmouse` | Same as above, then stops lan-mouse. | Safest OLED mode when another machine or edge movement might wake the panel. |
-| `dotfiles away off` | Stops sleep/idle inhibitor, disables OLED protection, turns display on, keeps lan-mouse as-is. | Return from away mode without changing KVM state. |
+| `dotfiles away off` | Stops the away-specific inhibitor, disables OLED protection, turns display on, keeps lan-mouse as-is. | Return from away mode without changing KVM state. |
 | `dotfiles away off --resume-lanmouse` | Same as above, then starts lan-mouse. | Return from `away on --pause-lanmouse`. |
 | `dotfiles away status` | Shows away mode, OLED mode, Tailscale, Ollama, GPU, and tmux state. | Verify remote-readiness and thermal/model state. |
 
@@ -167,10 +190,12 @@ ollama ps
 dotfiles away off --resume-lanmouse
 ```
 
-This stops the sleep inhibitor, restores normal OLED mode, restarts hypridle via
-the OLED command, and turns displays back on when Hyprland is reachable. On
-Omarchy 4, the immediate display action is still Hyprland DPMS; Omarchy's
-menu-bar Stay Awake toggle remains independent.
+This stops the away-specific sleep inhibitor, restores normal OLED mode,
+restarts hypridle via the OLED command, and turns displays back on when
+Hyprland is reachable. The Fornax workstation inhibitor remains active, so the
+machine still does not suspend or hibernate. On Omarchy 4, the immediate display
+action is still Hyprland DPMS; Omarchy's menu-bar Stay Awake toggle remains
+independent.
 
 ## Command Reference
 
@@ -184,7 +209,7 @@ menu-bar Stay Awake toggle remains independent.
 | `dotfiles screen status` | Show monitor DPMS state, lan-mouse state, and Omarchy Stay Awake state. |
 | `dotfiles away on` | Long-session Fornax mode: OLED off, sleep inhibited, remote access checked. |
 | `dotfiles away on --pause-lanmouse` | Long-session Fornax mode plus lan-mouse stopped to prevent remote wakeups. |
-| `dotfiles away off` | Stop long-session away mode and turn displays on. |
+| `dotfiles away off` | Stop long-session away mode and turn displays on; the workstation remains online. |
 | `dotfiles away off --resume-lanmouse` | Stop away mode, turn displays on, and restart lan-mouse. |
 
 ## Power Loss

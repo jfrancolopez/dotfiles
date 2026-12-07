@@ -16,10 +16,11 @@ minimal Debian/Ubuntu servers. Commands are ordered by how often they are used.
 | `dotfiles llm sync` | Repair local LLM drift | Adds installed models to OpenCode, upgrades Fornax Ollama when needed, pulls missing declared models |
 | `dotfiles away on` | Leave fornax online safely | OLED off, sleep inhibited, remote access stays up |
 | `dotfiles away on --pause-lanmouse` | Leave fornax online with KVM paused | Avoid lan-mouse waking the OLED while away |
-| `dotfiles away off --resume-lanmouse` | Return from KVM-paused away mode | OLED on, sleep inhibitor off, lan-mouse restored |
+| `dotfiles away off --resume-lanmouse` | Return from KVM-paused away mode | OLED on, away inhibitor off, workstation remains online, lan-mouse restored |
 | `dotfiles screen off` | Turn Omarchy displays off now | Quick OLED protection without changing Stay Awake |
 | `dotfiles screen off --pause-lanmouse` | Turn displays off and stop lan-mouse | Prevent remote/edge input from waking OLED |
 | `dotfiles screen on --resume-lanmouse` | Turn displays and lan-mouse back on | Resume KVM sharing after OLED-off mode |
+| `dotfiles workstation end` | End the Fornax workday | Disable Stay Awake, lock, and turn displays off without suspending |
 | `t` | Open or return to tmux for this directory | Best default for project work |
 | `v` | Open editor | Uses `$VISUAL` (`nvim` on desktops, `vim.tiny` on servers) |
 | `y` | Open Yazi | Terminal file manager |
@@ -478,8 +479,8 @@ Shared Omarchy desktop keybindings live in
 | Keys | Does |
 |---|---|
 | `Ctrl+H/J/K/L` | Focus tiled windows left/down/up/right |
-| `Ctrl+equal` / `Ctrl+plus` | Horizontal resize with Hyprland `resizeactive 100 0` |
-| `Ctrl+minus` | Horizontal resize with Hyprland `resizeactive -100 0` |
+| `Ctrl+equal` / `Ctrl+plus` | Grow the focused tiled window |
+| `Ctrl+minus` | Shrink the focused tiled window |
 
 Known tradeoff: these are Hyprland global bindings, so they can intercept app
 shortcuts such as browser zoom and terminal/editor control keys.

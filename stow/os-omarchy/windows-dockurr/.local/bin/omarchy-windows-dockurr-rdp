@@ -7,10 +7,18 @@ omarchy_windows_vm=/usr/bin/omarchy-windows-vm
 
 usage() {
   cat <<'EOF'
-Usage: omarchy-windows-dockurr-rdp [launch|start] [--keep-alive]
+Usage: omarchy-windows-dockurr-rdp [launch|start] [options]
 
 Start the protected Omarchy Dockurr Windows container if needed and connect with
 tuned FreeRDP settings for image quality and responsiveness.
+
+Optional device arguments:
+  --camera-device ID       Redirect one V4L camera with MS-RDPECAM
+  --microphone-device ID   Select a PulseAudio/PipeWire source
+  --no-microphone          Do not redirect audio input
+  --usb-device VID:PID     Redirect a USB device by vendor/product ID
+  --usb-address BUS:DEV    Redirect by the decimal bus/device shown by lsusb
+  Repeat either USB option to select multiple devices; do not mix the two.
 EOF
 }
 
@@ -22,6 +30,24 @@ die() {
 
 require_cmd() {
   command -v "$1" >/dev/null 2>&1 || die "missing command: $1"
+}
+
+valid_camera_device() {
+  [[ $1 =~ ^[[:alnum:]_.:/-]+$ ]]
+}
+
+valid_microphone_device() {
+  [[ $1 =~ ^[[:alnum:]_.:@/-]+$ ]]
+}
+
+valid_usb_id() {
+  [[ $1 =~ ^[[:xdigit:]]{4}:[[:xdigit:]]{4}$ ]]
+}
+
+valid_usb_address() {
+  [[ $1 =~ ^[0-9]{1,3}:[0-9]{1,3}$ ]] || return 1
+  local bus=${1%:*} device=${1#*:}
+  ((10#$bus >= 1 && 10#$bus <= 255 && 10#$device >= 1 && 10#$device <= 127))
 }
 
 read_credential() {
@@ -82,11 +108,70 @@ wait_for_windows() {
 
 launch_windows() {
   local keep_alive=false
-  case "${1:-}" in
-    --keep-alive|-k) keep_alive=true ;;
-    "") ;;
-    *) die "unknown option: $1" ;;
-  esac
+  local camera_device=""
+  local microphone_device=""
+  local microphone_enabled=true
+  local -a usb_devices=()
+  local -a usb_addresses=()
+
+  while (( $# > 0 )); do
+    case "$1" in
+      --keep-alive|-k)
+        keep_alive=true
+        shift
+        ;;
+      --no-keep-alive)
+        keep_alive=false
+        shift
+        ;;
+      --camera-device)
+        [[ $# -ge 2 ]] || die "--camera-device requires an ID"
+        camera_device="$2"
+        shift 2
+        ;;
+      --microphone-device)
+        [[ $# -ge 2 ]] || die "--microphone-device requires a source name"
+        microphone_device="$2"
+        microphone_enabled=true
+        shift 2
+        ;;
+      --no-microphone)
+        microphone_enabled=false
+        shift
+        ;;
+      --usb-device)
+        [[ $# -ge 2 ]] || die "--usb-device requires VID:PID"
+        usb_devices+=("$2")
+        shift 2
+        ;;
+      --usb-address)
+        [[ $# -ge 2 ]] || die "--usb-address requires BUS:DEVICE"
+        usb_addresses+=("$2")
+        shift 2
+        ;;
+      *)
+        die "unknown option: $1"
+        ;;
+    esac
+  done
+
+  if [[ -n $camera_device ]] && ! valid_camera_device "$camera_device"; then
+    die "invalid camera device ID: $camera_device"
+  fi
+  if [[ -n $microphone_device ]] && ! valid_microphone_device "$microphone_device"; then
+    die "invalid microphone source name: $microphone_device"
+  fi
+  local usb_device
+  for usb_device in "${usb_devices[@]}"; do
+    valid_usb_id "$usb_device" || die "invalid USB vendor/product ID: $usb_device"
+  done
+  local usb_address
+  for usb_address in "${usb_addresses[@]}"; do
+    valid_usb_address "$usb_address" || die "invalid USB bus/address: $usb_address"
+  done
+  if ((${#usb_devices[@]} && ${#usb_addresses[@]})); then
+    die "use either --usb-device or --usb-address; FreeRDP does not combine them"
+  fi
 
   [[ -x $omarchy_windows_vm ]] || die "missing command: $omarchy_windows_vm"
   [[ -r $credentials_file ]] || die "credentials not found: $credentials_file"
@@ -126,14 +211,13 @@ launch_windows() {
 
   rdp_scale=$(rdp_scale_arg)
 
-  rdp_args=(
+  local -a rdp_args=(
     "/u:$win_user"
     "/p:$win_pass"
     "/v:127.0.0.1:3389"
     "/auth-pkg-list:!kerberos"
     "-grab-keyboard"
     "/sound"
-    "/microphone"
     "/clipboard"
     "/cert:ignore"
     "/t:Windows VM - Omarchy"
@@ -147,6 +231,30 @@ launch_windows() {
     "+menu-anims"
     "/floatbar:sticky:off,default:visible,show:fullscreen"
   )
+  if [[ -n $camera_device ]]; then
+    # FreeRDP's camera selector is "device:", not "dev:"; the V4L backend
+    # accepts the stable bus_info value (for example usb-0000:80:14.0-6).
+    rdp_args+=("/dvc:rdpecam,device:$camera_device")
+  fi
+  if [[ $microphone_enabled == true ]]; then
+    if [[ -n $microphone_device ]]; then
+      rdp_args+=("/microphone:sys:pulse,dev:$microphone_device")
+    else
+      rdp_args+=("/microphone")
+    fi
+  fi
+  if ((${#usb_devices[@]})); then
+    rdp_args+=("/usb:id:$(IFS='#'; printf '%s' "${usb_devices[*]}")")
+  elif ((${#usb_addresses[@]})); then
+    local hex_address
+    local -a hex_addresses=()
+    for usb_address in "${usb_addresses[@]}"; do
+      # lsusb prints decimal, but FreeRDP parses both fields in base 16.
+      printf -v hex_address '%02x:%02x' "$((10#${usb_address%:*}))" "$((10#${usb_address#*:}))"
+      hex_addresses+=("$hex_address")
+    done
+    rdp_args+=("/usb:addr:$(IFS='#'; printf '%s' "${hex_addresses[*]}")")
+  fi
   [[ -z $rdp_scale ]] || rdp_args+=("$rdp_scale")
 
   printf '%s\n' "${rdp_args[@]}" | xfreerdp3 /args-from:stdin
@@ -164,7 +272,7 @@ launch_windows() {
 case "${1:-launch}" in
   launch|start)
     shift || true
-    launch_windows "${1:-}"
+    launch_windows "$@"
     ;;
   -h|--help|help)
     usage

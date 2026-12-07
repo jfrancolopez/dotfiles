@@ -62,7 +62,8 @@ Usage:
   dotfiles screen off        Turn Omarchy displays off now.
   dotfiles screen on         Turn Omarchy displays back on.
   dotfiles oled on|off|status
-                              Toggle fornax OLED idle protection.
+                               Toggle fornax OLED idle protection.
+  dotfiles workstation end   Lock Fornax and turn its displays off.
   dotfiles tailscale-policy   Manage trusted-network Tailscale automation.
   dotfiles recovery setup     Configure AGE + Gmail app-password recovery email.
   dotfiles recovery send      Build, verify, and email an encrypted recovery pack.
@@ -1809,6 +1810,12 @@ cmd_wallpaper() {
 }
 
 # --- oled guard -----------------------------------------------------------
+hypr_dpms() {
+  local action="$1"
+  hyprctl dispatch "hl.dsp.dpms({ action = \"$action\" })" >/dev/null 2>&1 ||
+    hyprctl dispatch dpms "$action" >/dev/null
+}
+
 oled_state_file() {
   printf '%s/dotfiles/oled-fornax\n' "${XDG_STATE_HOME:-$HOME/.local/state}"
 }
@@ -1858,8 +1865,11 @@ oled_run_action() {
   case "$action" in
     dim) brightnessctl -s set 10 ;;
     lock) omarchy-system-lock ;;
-    screensaver) pidof hyprlock >/dev/null 2>&1 || omarchy-launch-screensaver ;;
-    display-off) hyprctl dispatch dpms off ;;
+    screensaver)
+      oled_screensaver_blocked && return 0
+      pidof hyprlock >/dev/null 2>&1 || omarchy-launch-screensaver
+      ;;
+    display-off) hypr_dpms off ;;
     suspend) systemctl suspend ;;
     *) return 1 ;;
   esac
@@ -1869,13 +1879,37 @@ oled_run_resume() {
   local action="$1"
   case "$action" in
     dim) brightnessctl -r ;;
-    display-off) hyprctl dispatch dpms on ;;
+    display-off) hypr_dpms on ;;
     *) return 0 ;;
   esac
 }
 
+oled_idle_blocked() {
+  [[ -f "${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/indicators/stay-awake" ]]
+}
+
+oled_screensaver_blocked() {
+  local lock_state monitors
+
+  # The Omarchy lock is a Quickshell session lock, not hyprlock. Launching the
+  # terminal-based OLED saver over an already locked session wakes DPMS-off
+  # external displays and creates a lock/screensaver loop.
+  if command -v omarchy-hyprland-session-locked >/dev/null 2>&1; then
+    omarchy-hyprland-session-locked >/dev/null 2>&1
+    lock_state=$?
+    case "$lock_state" in
+      0|2) return 0 ;;
+    esac
+  fi
+
+  monitors="$(hyprctl monitors -j 2>/dev/null || true)"
+  [[ -n "$monitors" ]] || return 0
+  jq -e 'length > 0 and all(.[]; .dpmsStatus == false)' <<<"$monitors" >/dev/null 2>&1
+}
+
 oled_internal_event() {
   local event_mode="$1" action="$2" current
+  oled_idle_blocked && return 0
   current="$(oled_current_mode)"
   if [[ "$event_mode" == "oled" && "$current" != "on" ]]; then
     return 0
@@ -1888,6 +1922,7 @@ oled_internal_event() {
 
 oled_internal_resume() {
   local event_mode="$1" action="$2" current
+  oled_idle_blocked && return 0
   current="$(oled_current_mode)"
   if [[ "$event_mode" == "oled" && "$current" != "on" ]]; then
     return 0
@@ -1921,9 +1956,9 @@ cmd_oled() {
       oled_require_fornax || return 1
       printf 'OLED protection: %s\n' "$(oled_current_mode)"
       if [[ "$(oled_current_mode)" == "on" ]]; then
-        printf '  active policy: 10 min dim, 35 min screensaver, 1 hr lock, 120 min display off, 5 hr suspend\n'
+        printf '  active policy: 10 min dim, 35 min screensaver, 1 hr lock, 120 min display off, no automatic suspend\n'
       else
-        printf '  active policy: 3 min dim, 10 min lock, 15 min display off, 60 min suspend\n'
+        printf '  active policy: 3 min dim, 10 min lock, 15 min display off, no automatic suspend\n'
       fi
       ;;
     _timeout)
@@ -2466,7 +2501,7 @@ cmd_screen_off() {
   if [[ "$lock" -eq 1 ]]; then
     command -v omarchy-system-lock >/dev/null 2>&1 && omarchy-system-lock >/dev/null 2>&1 || true
   fi
-  hyprctl dispatch dpms off >/dev/null
+  hypr_dpms off || return 1
   ok "display power off requested"
 }
 
@@ -2481,7 +2516,7 @@ cmd_screen_on() {
     esac
   done
 
-  hyprctl dispatch dpms on >/dev/null
+  hypr_dpms on || return 1
   ok "display power on requested"
   if [[ "$resume_lanmouse" -eq 1 ]]; then
     screen_lanmouse_action start
@@ -2592,7 +2627,7 @@ cmd_away_on() {
     warn "ollama.service is not active; run: dotfiles llm setup-host"
   fi
   command -v omarchy-system-lock >/dev/null 2>&1 && omarchy-system-lock >/dev/null 2>&1 || true
-  command -v hyprctl >/dev/null 2>&1 && hyprctl dispatch dpms off >/dev/null 2>&1 || true
+  command -v hyprctl >/dev/null 2>&1 && hypr_dpms off || true
   if [[ "$pause_lanmouse" -eq 1 ]]; then
     screen_lanmouse_action stop
     ok "lan-mouse stopped"
@@ -2615,7 +2650,7 @@ cmd_away_off() {
     systemctl --user stop dotfiles-away-inhibit.service >/dev/null 2>&1 || true
   fi
   cmd_oled off || return 1
-  command -v hyprctl >/dev/null 2>&1 && hyprctl dispatch dpms on >/dev/null 2>&1 || true
+  command -v hyprctl >/dev/null 2>&1 && hypr_dpms on || true
   if [[ "$resume_lanmouse" -eq 1 ]]; then
     screen_lanmouse_action start
     ok "lan-mouse started"
@@ -2631,6 +2666,62 @@ cmd_away() {
     status) cmd_away_status "$@" ;;
     help|-h|--help) cmd_away_usage ;;
     *) err "unknown away command: $subcmd"; return 1 ;;
+  esac
+}
+
+workstation_require_fornax() {
+  away_require_fornax
+}
+
+cmd_workstation_usage() {
+  cat <<'EOF'
+Usage:
+  dotfiles workstation end
+  dotfiles workstation status
+
+`workstation end` disables Stay Awake, locks the session, and turns Fornax
+displays off. The machine remains online and does not suspend or hibernate.
+EOF
+}
+
+cmd_workstation_end() {
+  workstation_require_fornax || return 1
+  omarchy-toggle-idle allow-idle >/dev/null 2>&1 || {
+    err "failed to disable Omarchy Stay Awake"
+    return 1
+  }
+  omarchy-system-lock >/dev/null 2>&1 || {
+    err "failed to lock the Omarchy session"
+    return 1
+  }
+  hypr_dpms off || {
+    err "failed to turn off Fornax displays"
+    return 1
+  }
+  ok "Fornax workstation ended: Stay Awake off, session locked, displays off"
+}
+
+cmd_workstation_status() {
+  workstation_require_fornax || return 1
+  printf 'Stay Awake: '
+  if ! oled_idle_blocked; then
+    printf 'off\n'
+  else
+    printf 'on\n'
+  fi
+  printf 'No-suspend inhibitor: %s\n' \
+    "$(systemctl --user is-active dotfiles-workstation-inhibit.service 2>/dev/null || printf inactive)"
+  cmd_screen_status
+}
+
+cmd_workstation() {
+  local subcmd="${1:-status}"
+  shift || true
+  case "$subcmd" in
+    end) cmd_workstation_end "$@" ;;
+    status) cmd_workstation_status "$@" ;;
+    help|-h|--help) cmd_workstation_usage ;;
+    *) err "unknown workstation command: $subcmd"; cmd_workstation_usage >&2; return 1 ;;
   esac
 }
 
@@ -4760,6 +4851,7 @@ main() {
     wallpaper) cmd_wallpaper "$@" ;;
     screen) cmd_screen "$@" ;;
     oled) cmd_oled "$@" ;;
+    workstation) cmd_workstation "$@" ;;
     away) cmd_away "$@" ;;
     llm) cmd_llm "$@" ;;
     tailscale-policy) cmd_tailscale_policy "$@" ;;

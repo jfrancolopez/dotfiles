@@ -53,8 +53,11 @@ unbind("ALT + C")
 unbind("ALT + V")
 unbind("SUPER + Q")
 unbind("ALT + Q")
+-- Leave Ctrl/Super/Alt+W available to applications, including the Windows RDP
+-- session. Use Ctrl+Shift+W for closing the focused Linux window.
 unbind("SUPER + W")
 unbind("ALT + W")
+unbind("CTRL + W")
 unbind("SUPER + SHIFT + RETURN")
 unbind("SUPER + SHIFT + V")
 unbind("ALT + SHIFT + V")
@@ -69,10 +72,9 @@ o.bind("SUPER + A", "Select all", universal_shortcut("CTRL", "A", "SUPER", "A"))
 o.bind("ALT + A", "Select all", universal_shortcut("CTRL", "A", "SUPER", "A"))
 o.bind("ALT + C", "Universal copy", universal_shortcut("CTRL", "C", "CTRL", "Insert"))
 o.bind("ALT + V", "Universal paste", universal_shortcut("CTRL", "V", "SHIFT", "Insert"))
-bind_exec("SUPER + W", "Close window/tab", "omarchy-close-window")
-bind_exec("ALT + W", "Close window/tab", "omarchy-close-window")
 bind_exec("SUPER + Q", "Quit app", "omarchy-quit-app")
 bind_exec("ALT + Q", "Quit app", "omarchy-quit-app")
+bind_exec("CTRL + SHIFT + W", "Close window", "omarchy-close-window")
 bind_exec("SUPER + SHIFT + V", "Clipboard manager", "omarchy-shell shell toggle omarchy.clipboard")
 bind_exec("ALT + SHIFT + V", "Clipboard manager", "omarchy-shell shell toggle omarchy.clipboard")
 bind_exec("SUPER + SHIFT + N", "Quick capture", "omarchy-launch-terminal --title='Quick capture' -- omarchy-notes-capture")
@@ -91,6 +93,8 @@ unbind("SUPER + SHIFT + code:13")
 unbind("SUPER + SHIFT + 4")
 
 -- Keep the old root-menu shortcut in addition to Omarchy 4's Super+Space.
+unbind("SUPER + SPACE")
+bind_exec("SUPER + SPACE", "Omarchy menu", "omarchy-menu toggle root")
 unbind("SUPER + ALT + SPACE")
 bind_exec("SUPER + ALT + SPACE", "Omarchy menu", "omarchy-menu toggle root")
 
@@ -111,16 +115,144 @@ o.bind("CTRL + SHIFT + H", "Move window left", hl.dsp.window.swap({ direction = 
 o.bind("CTRL + SHIFT + J", "Move window down", hl.dsp.window.swap({ direction = "d" }))
 o.bind("CTRL + SHIFT + K", "Move window up", hl.dsp.window.swap({ direction = "u" }))
 o.bind("CTRL + SHIFT + L", "Move window right", hl.dsp.window.swap({ direction = "r" }))
+-- Match the macOS AeroSpace move-window shortcuts while keeping the
+-- Ctrl+Shift variants above as compatibility aliases.
+o.bind("CTRL + ALT + H", "Move window left", hl.dsp.window.swap({ direction = "l" }))
+o.bind("CTRL + ALT + J", "Move window down", hl.dsp.window.swap({ direction = "d" }))
+o.bind("CTRL + ALT + K", "Move window up", hl.dsp.window.swap({ direction = "u" }))
+o.bind("CTRL + ALT + L", "Move window right", hl.dsp.window.swap({ direction = "r" }))
 
--- Match AeroSpace's smart resize keys. Supplying both axes lets Hyprland
--- resize whichever split is available (side-by-side or top-and-bottom).
+-- Match AeroSpace's smart resize keys. Hyprland's resize delta is relative to
+-- the split tree, so a fixed positive delta can shrink the focused window when
+-- it is the right or bottom child. Choose the adjacent split and orient the
+-- delta so plus always grows, while minus always shrinks, the focused window.
 unbind("SUPER + code:20")
 unbind("SUPER + code:21")
 unbind("SUPER + SHIFT + code:20")
 unbind("SUPER + SHIFT + code:21")
-o.bind("CTRL + equal", "Smart resize active window larger", hl.dsp.window.resize({ x = 50, y = 50, relative = true }))
-o.bind("CTRL + SHIFT + equal", "Smart resize active window larger", hl.dsp.window.resize({ x = 50, y = 50, relative = true }))
-o.bind("CTRL + minus", "Smart resize active window smaller", hl.dsp.window.resize({ x = -50, y = -50, relative = true }))
+
+local function interval_overlap(start_a, end_a, start_b, end_b)
+  return math.max(0, math.min(end_a, end_b) - math.max(start_a, start_b))
+end
+
+local function nearest_neighbor(current, candidate, gap, overlap)
+  if not current or gap < current.gap or (gap == current.gap and overlap > current.overlap) then
+    return { window = candidate, gap = gap, overlap = overlap }
+  end
+  return current
+end
+
+local function smart_resize(delta)
+  return function()
+    local active = hl.get_active_window()
+    if not active or active.floating or (active.fullscreen or 0) ~= 0 or not active.at or not active.size then
+      return
+    end
+
+    local ax, ay = active.at.x, active.at.y
+    local aw, ah = active.size.x, active.size.y
+    local ar, ab = ax + aw, ay + ah
+    local horizontal = { left = nil, right = nil }
+    local vertical = { up = nil, down = nil }
+    local edge_tolerance = 32
+    local max_gap = 64
+
+    for _, candidate in ipairs(hl.get_workspace_windows(active.workspace)) do
+      if candidate.address ~= active.address
+          and candidate.mapped ~= false
+          and not candidate.floating
+          and (candidate.fullscreen or 0) == 0
+          and candidate.at
+          and candidate.size then
+        local cx, cy = candidate.at.x, candidate.at.y
+        local cw, ch = candidate.size.x, candidate.size.y
+        local cr, cb = cx + cw, cy + ch
+        local vertical_overlap = interval_overlap(ay, ab, cy, cb)
+        local horizontal_overlap = interval_overlap(ax, ar, cx, cr)
+
+        if vertical_overlap >= math.min(ah, ch) * 0.5 then
+          local overlap_ratio = vertical_overlap / math.min(ah, ch)
+          if cr <= ax + edge_tolerance then
+            local gap = math.max(0, ax - cr)
+            if gap <= max_gap then
+              horizontal.left = nearest_neighbor(horizontal.left, candidate, gap, overlap_ratio)
+            end
+          elseif cx >= ar - edge_tolerance then
+            local gap = math.max(0, cx - ar)
+            if gap <= max_gap then
+              horizontal.right = nearest_neighbor(horizontal.right, candidate, gap, overlap_ratio)
+            end
+          end
+        end
+
+        if horizontal_overlap >= math.min(aw, cw) * 0.5 then
+          local overlap_ratio = horizontal_overlap / math.min(aw, cw)
+          if cb <= ay + edge_tolerance then
+            local gap = math.max(0, ay - cb)
+            if gap <= max_gap then
+              vertical.up = nearest_neighbor(vertical.up, candidate, gap, overlap_ratio)
+            end
+          elseif cy >= ab - edge_tolerance then
+            local gap = math.max(0, cy - ab)
+            if gap <= max_gap then
+              vertical.down = nearest_neighbor(vertical.down, candidate, gap, overlap_ratio)
+            end
+          end
+        end
+      end
+    end
+
+    local choices = {}
+    if horizontal.left then
+      table.insert(choices, { axis = "x", delta = -delta, edge = "left", gap = horizontal.left.gap, overlap = horizontal.left.overlap })
+    end
+    if horizontal.right then
+      table.insert(choices, { axis = "x", delta = delta, edge = "right", gap = horizontal.right.gap, overlap = horizontal.right.overlap })
+    end
+    if vertical.up then
+      table.insert(choices, { axis = "y", delta = -delta, edge = "top", gap = vertical.up.gap, overlap = vertical.up.overlap })
+    end
+    if vertical.down then
+      table.insert(choices, { axis = "y", delta = delta, edge = "bottom", gap = vertical.down.gap, overlap = vertical.down.overlap })
+    end
+
+    if #choices == 0 then
+      return
+    end
+
+    local cursor = hl.get_cursor_pos()
+    local choice
+    if cursor and cursor.x >= ax and cursor.x <= ar and cursor.y >= ay and cursor.y <= ab then
+      local distances = {
+        left = cursor.x - ax,
+        right = ar - cursor.x,
+        top = cursor.y - ay,
+        bottom = ab - cursor.y,
+      }
+      for _, candidate in ipairs(choices) do
+        if not choice or distances[candidate.edge] < distances[choice.edge] then
+          choice = candidate
+        end
+      end
+    else
+      for _, candidate in ipairs(choices) do
+        if not choice
+            or candidate.overlap > choice.overlap
+            or (candidate.overlap == choice.overlap and candidate.gap < choice.gap) then
+          choice = candidate
+        end
+      end
+    end
+
+    local x_delta = choice.axis == "x" and choice.delta or 0
+    local y_delta = choice.axis == "y" and choice.delta or 0
+    hl.dispatch(hl.dsp.window.resize({ x = x_delta, y = y_delta, relative = true, window = active }))
+  end
+end
+
+o.bind("CTRL + equal", "Grow focused window", smart_resize(50))
+o.bind("CTRL + SHIFT + equal", "Grow focused window", smart_resize(50))
+o.bind("CTRL + minus", "Shrink focused window", smart_resize(-50))
 
 -- Aerospace-style workspace navigation.
 for workspace = 1, 10 do
@@ -137,14 +269,8 @@ end
 
 bind_exec("SUPER + SHIFT + 4", "Region screenshot", "omarchy-capture-screenshot region")
 
--- Recreate the switch bindings with symbolic number-row keys while preserving
--- Omarchy's per-monitor workspace slots.
-for workspace = 1, 10 do
-  local key = workspace == 10 and "0" or tostring(workspace)
-  o.bind("SUPER + " .. key, "Switch to workspace " .. workspace, o.workspaces.focus(workspace))
-end
-
-for workspace = 1, 4 do
+-- Ctrl+1..9 select the focused monitor's per-monitor workspace slots.
+for workspace = 1, 9 do
   local key = tostring(workspace)
   unbind("CTRL + " .. key)
   unbind("CTRL + SHIFT + " .. key)
@@ -208,3 +334,16 @@ o.window("^(omarchy-quick-notes|omarchy-todo-drawer|omarchy-quake-terminal)$", {
 o.window("^omarchy-quick-notes$", { opacity = "0.96 0.92" })
 o.window("^omarchy-todo-drawer$", { opacity = "0.96 0.92" })
 o.window("^omarchy-quake-terminal$", { opacity = "0.97 0.94" })
+
+-- Keep personal keybinding policy after all Omarchy defaults and app bindings.
+-- This module is loaded after default.hypr.omarchy, so upgrades cannot restore
+-- these shortcuts over the user's choices.
+for workspace = 1, 5 do
+  unbind("SUPER + " .. tostring(workspace))
+end
+for workspace = 6, 9 do
+  unbind("SUPER + " .. tostring(workspace))
+end
+unbind("SUPER + 0")
+unbind("SUPER + SHIFT + P")
+unbind("SUPER + CTRL + Z")

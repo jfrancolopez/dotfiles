@@ -43,10 +43,10 @@ movement are not disabled by this override.
 
 ## Workspace Switching
 
-These match the working Fornax split from the pre-Omarchy-4 config: workspaces
-1-4 use plain `Ctrl`, and workspaces 5-8 use `Ctrl+Super`. On Fornax, because
-Alt/Super are swapped, `Ctrl+Alt+1-4` is also bound as a physical-Super alias
-for workspaces 5-8.
+Workspaces 1-9 use plain `Ctrl`, with per-monitor workspace slots preserved.
+On Fornax, the older `Ctrl+Super`/`Ctrl+Alt` aliases for workspaces 5-8 are
+also retained.
+Plain `Super+0..9` workspace switching is intentionally disabled.
 
 | Keys | Action |
 |---|---|
@@ -54,6 +54,11 @@ for workspaces 5-8.
 | `Ctrl+2` | Workspace 2 |
 | `Ctrl+3` | Workspace 3 |
 | `Ctrl+4` | Workspace 4 |
+| `Ctrl+5` | Workspace 5 |
+| `Ctrl+6` | Workspace 6 |
+| `Ctrl+7` | Workspace 7 |
+| `Ctrl+8` | Workspace 8 |
+| `Ctrl+9` | Workspace 9 |
 | `Ctrl+Super+1` / `Ctrl+Alt+1` | Workspace 5 |
 | `Ctrl+Super+2` / `Ctrl+Alt+2` | Workspace 6 |
 | `Ctrl+Super+3` / `Ctrl+Alt+3` | Workspace 7 |
@@ -67,6 +72,11 @@ The Shift variants move the focused window and follow it:
 | `Ctrl+Shift+2` | Move window to workspace 2 |
 | `Ctrl+Shift+3` | Move window to workspace 3 |
 | `Ctrl+Shift+4` | Move window to workspace 4 |
+| `Ctrl+Shift+5` | Move window to workspace 5 |
+| `Ctrl+Shift+6` | Move window to workspace 6 |
+| `Ctrl+Shift+7` | Move window to workspace 7 |
+| `Ctrl+Shift+8` | Move window to workspace 8 |
+| `Ctrl+Shift+9` | Move window to workspace 9 |
 | `Ctrl+Super+Shift+1` / `Ctrl+Alt+Shift+1` | Move window to workspace 5 |
 | `Ctrl+Super+Shift+2` / `Ctrl+Alt+Shift+2` | Move window to workspace 6 |
 | `Ctrl+Super+Shift+3` / `Ctrl+Alt+Shift+3` | Move window to workspace 7 |
@@ -79,8 +89,10 @@ The Shift variants move the focused window and follow it:
 | `Super+A` / `Alt+A` | Terminal-aware select all |
 | `Super+C` / `Alt+C` | Omarchy universal copy / swapped-modifier alias |
 | `Super+V` / `Alt+V` | Omarchy universal paste / swapped-modifier alias |
-| `Super+W` / `Alt+W` | Close window/tab |
-| `Super+Q` / `Alt+Q` | Quit app |
+| `Super+W` / `Alt+W` | Passed to the focused application |
+| `Super+Q` / `Alt+Q` | Quit app (all windows) |
+| `Ctrl+W` | Passed to the focused application (including Windows RDP) |
+| `Ctrl+Shift+W` | Close focused Linux window |
 | `Super+Shift+V` / `Alt+Shift+V` | Clipboard manager |
 | `Super+Return` / `Alt+Return` | Default terminal via `omarchy-launch-terminal` |
 
@@ -91,20 +103,13 @@ Ghostty is the default terminal through both `$TERMINAL=ghostty` and
 
 | Keys | Action |
 |---|---|
-| `Ctrl+equal` | Horizontal resize with Hyprland `resizeactive 100 0` |
-| `Ctrl+plus` | Same as `Ctrl+equal` on common Linux keyboard layouts |
-| `Ctrl+minus` | Horizontal resize with Hyprland `resizeactive -100 0` |
+| `Ctrl+equal` / `Ctrl+plus` | Grow the focused tiled window |
+| `Ctrl+minus` | Shrink the focused tiled window |
 
 `plus` is usually `Shift+equal`, so both `Ctrl+equal` and `Ctrl+Shift+equal`
-are bound. The Lua configuration uses symbolic keys because Omarchy 4.0.0's
-`code:N` bindings register as blank keys under Hyprland 0.56.
-
-This uses Omarchy 4's native Lua window-resize dispatcher. It is predictable
-and works globally, but it is directional: in
-some layouts the visual effect is tied to the active window's position in the
-split tree rather than a universal app-level "make this larger" operation. If
-that proves wrong for daily use, the next safe variant to test is Hyprland's
-`splitratio` dispatcher.
+are bound. The Lua implementation detects the adjacent horizontal or vertical
+split and reverses the delta when needed, so plus/minus keep the same meaning
+for the left/right and top/bottom windows.
 
 The old Omarchy resize bindings are intentionally disabled so `Super+plus/minus`
 is not consumed by window resizing:
@@ -119,10 +124,10 @@ is not consumed by window resizing:
 ## Font and text zoom
 
 `Super+plus/minus` is intentionally not implemented as global font/text zoom.
-Hyprland can resize windows globally, but text zoom is app-specific. Omarchy has
-a compositor cursor zoom binding (`Super+Ctrl+Z`), terminal font settings, and
-theme/font commands, but no stable app-aware command that means "increase text
-size in whatever app is focused".
+Hyprland can resize windows globally, but text zoom is app-specific. The
+Omarchy compositor cursor zoom binding (`Super+Ctrl+Z`) is intentionally
+disabled here, while terminal font settings and theme/font commands remain
+available.
 
 This repo does not use `wtype`, `ydotool`, or other global key injection hacks
 to fake browser or terminal zoom. Add app-specific native bindings later only
