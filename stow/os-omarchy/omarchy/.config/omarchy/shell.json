@@ -79,14 +79,22 @@
     "screensaver": 150
   },
   "cloneSourceRestores": [
-    "evindor.keystroke"
+    "evindor.keystroke",
+    "io.github.sirjul1337.lock-explorer"
   ],
   "disabledPlugins": [
-    "omarchy.menu"
+    "omarchy.menu",
+    "omarchy.lock"
   ],
   "plugins": [
     {
       "id": "omarchy.menu"
+    },
+    {
+      "id": "io.github.sirjul1337.lock-explorer",
+      "tourSeen": true,
+      "openAs": "panel",
+      "unlock": "fade"
     }
   ],
   "version": 1
