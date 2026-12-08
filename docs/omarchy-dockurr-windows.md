@@ -91,10 +91,10 @@ For a one-off session where closing RDP should stop the VM, run:
 omarchy-windows-dockurr-rdp launch
 ```
 
-`Super+W` and `Super+Q` are protected for the Dockurr FreeRDP window (`xfreerdp`
-titled `Windows VM - Omarchy`) by `omarchy-close-window` and
-`omarchy-quit-app`, so accidental close-window/quit-app keystrokes do not
-terminate the RDP client.
+`Super+W` and `Ctrl+Shift+W` use the tab-aware close helper for the Dockurr
+FreeRDP window (`xfreerdp` titled `Windows VM - Omarchy`). `Super+Q` uses
+Hyprland's native global close dispatcher and closes the FreeRDP client only;
+the `--keep-alive` wrapper leaves the Windows VM running.
 
 The wrapper starts the existing container if needed, waits for an authenticated
 RDP probe instead of a container log message, then connects with `xfreerdp3`

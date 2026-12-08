@@ -11,7 +11,7 @@ if [ -z "$class" ] || [ -z "$address" ]; then
 fi
 
 close_window() {
-  hyprctl dispatch "hl.dsp.window.close({window=\"address:$1\"})"
+  hyprctl dispatch "hl.dsp.window.close({ window = \"address:$1\" })" >/dev/null
 }
 
 send_shortcut() {

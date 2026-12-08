@@ -89,15 +89,19 @@ The Shift variants move the focused window and follow it:
 | `Super+A` / `Alt+A` | Terminal-aware select all |
 | `Super+C` / `Alt+C` | Omarchy universal copy / swapped-modifier alias |
 | `Super+V` / `Alt+V` | Omarchy universal paste / swapped-modifier alias |
-| `Super+W` / `Alt+W` | Passed to the focused application |
-| `Super+Q` / `Alt+Q` | Quit app (all windows) |
+| `Super+W` / `Alt+W` | Close the focused window or application tab |
+| `Super+Q` / `Alt+Q` | Close the focused window with Hyprland's native global dispatcher |
 | `Ctrl+W` | Passed to the focused application (including Windows RDP) |
-| `Ctrl+Shift+W` | Close focused Linux window |
+| `Ctrl+Shift+W` | Close the focused window or application tab |
 | `Super+Shift+V` / `Alt+Shift+V` | Clipboard manager |
 | `Super+Return` / `Alt+Return` | Default terminal via `omarchy-launch-terminal` |
 
 Ghostty is the default terminal through both `$TERMINAL=ghostty` and
 `~/.config/xdg-terminals.list`.
+
+`Super+Q` and `Alt+Q` are compositor-level bindings, not app-specific scripts.
+They use Hyprland's native close dispatcher, so the shortcut does not depend on
+window classes, application protocols, or shell helpers.
 
 ## Window resize
 
