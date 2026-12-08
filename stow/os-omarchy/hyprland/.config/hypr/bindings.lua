@@ -347,3 +347,12 @@ end
 unbind("SUPER + 0")
 unbind("SUPER + SHIFT + P")
 unbind("SUPER + CTRL + Z")
+
+-- Optional macOS-style Command+Tab switching. Keep the shared Omarchy layer
+-- loadable on machines where the third-party plugin has not been installed.
+local quickswitch_bindings = os.getenv("HOME") .. "/.config/omarchy/plugins/ehlxr.quickswitch/task-switch-bindings.lua"
+local quickswitch_file = io.open(quickswitch_bindings, "r")
+if quickswitch_file then
+  quickswitch_file:close()
+  dofile(quickswitch_bindings)
+end
