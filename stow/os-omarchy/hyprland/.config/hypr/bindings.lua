@@ -53,6 +53,7 @@ unbind("ALT + C")
 unbind("ALT + V")
 unbind("SUPER + Q")
 unbind("ALT + Q")
+unbind("CTRL + SUPER + Q")
 unbind("SUPER + W")
 unbind("ALT + W")
 unbind("CTRL + W")
@@ -72,8 +73,7 @@ o.bind("ALT + C", "Universal copy", universal_shortcut("CTRL", "C", "CTRL", "Ins
 o.bind("ALT + V", "Universal paste", universal_shortcut("CTRL", "V", "SHIFT", "Insert"))
 o.bind("SUPER + Q", "Close window", hl.dsp.window.close())
 o.bind("ALT + Q", "Close window", hl.dsp.window.close())
-o.bind("SUPER + W", "Close window/tab", "omarchy-close-window")
-o.bind("ALT + W", "Close window/tab", "omarchy-close-window")
+bind_exec("CTRL + SUPER + Q", "Lock screen", "omarchy system lock")
 bind_exec("CTRL + SHIFT + W", "Close window", "omarchy-close-window")
 bind_exec("SUPER + SHIFT + V", "Clipboard manager", "omarchy-shell shell toggle omarchy.clipboard")
 bind_exec("ALT + SHIFT + V", "Clipboard manager", "omarchy-shell shell toggle omarchy.clipboard")
@@ -347,6 +347,13 @@ end
 unbind("SUPER + 0")
 unbind("SUPER + SHIFT + P")
 unbind("SUPER + CTRL + Z")
+
+-- Dictation keys from before Alt + Space and Right Alt became the defaults.
+-- Remove these lines to give the keys back to applications.
+if o.dictation_installed and o.dictation_installed() then
+  o.rebind("SUPER + CTRL + X", "Toggle dictation", "omarchy-dictation toggle")
+  o.bind_hold("F9", "Start dictation (push-to-talk)", "omarchy-dictation start", "Stop dictation (push-to-talk)", "omarchy-dictation stop")
+end
 
 -- Optional macOS-style Command+Tab switching. Keep the shared Omarchy layer
 -- loadable on machines where the third-party plugin has not been installed.

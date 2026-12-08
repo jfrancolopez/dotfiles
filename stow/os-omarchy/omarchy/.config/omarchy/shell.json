@@ -8,6 +8,9 @@
         },
         {
           "id": "omarchy.workspaces"
+        },
+        {
+          "id": "evindor.keystroke"
         }
       ],
       "center": [
@@ -19,6 +22,9 @@
           "formatAlt": "d MMMM 'W'ww yyyy",
           "id": "omarchy.clock",
           "verticalFormat": "HH\n—\nmm"
+        },
+        {
+          "id": "omarchy.elsewhen"
         },
         {
           "id": "omarchy.keyboard-layout"
@@ -72,6 +78,12 @@
     "lock": 300,
     "screensaver": 150
   },
+  "cloneSourceRestores": [
+    "evindor.keystroke"
+  ],
+  "disabledPlugins": [
+    "omarchy.menu"
+  ],
   "plugins": [
     {
       "id": "omarchy.menu"

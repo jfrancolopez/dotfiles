@@ -11,10 +11,13 @@ stow/os-omarchy/hyprland/.config/hypr/bindings.lua
 stow/profile-fornax-omarchy/hyprland/.config/hypr/input.lua
 ```
 
-Fornax swaps Alt and Super with `altwin:swap_alt_win`, so the physical Alt key
-acts as Hyprland `SUPER` and the physical Super/Windows key acts as Hyprland
-`ALT`. Important Command-style shortcuts are bound to both logical `SUPER` and
-logical `ALT` where practical, so either physical key works for copy/paste.
+On Fornax, only the built-in
+`ite-tech.-inc.-ite-device(8258)-keyboard` swaps Alt and Super with
+`altwin:swap_alt_win`; external keyboards retain their normal modifier
+positions. On the built-in keyboard, physical Alt acts as Hyprland `SUPER` and
+physical Super/Windows acts as Hyprland `ALT`. Important Command-style
+shortcuts are bound to both logical `SUPER` and logical `ALT` where practical,
+so either physical key works for copy/paste.
 
 Omarchy 4 Lua bindings must use symbolic keys such as `1`, `grave`, `equal`,
 and `minus`. In Omarchy 4.0.0, `code:N` entries register with a blank key and
@@ -89,10 +92,11 @@ The Shift variants move the focused window and follow it:
 | `Super+A` / `Alt+A` | Terminal-aware select all |
 | `Super+C` / `Alt+C` | Omarchy universal copy / swapped-modifier alias |
 | `Super+V` / `Alt+V` | Omarchy universal paste / swapped-modifier alias |
-| `Super+W` / `Alt+W` | Close the focused window or application tab |
+| `Super+W` / `Alt+W` | Passed to the focused application (browser/app tab close) |
 | `Super+Q` / `Alt+Q` | Close the focused window with Hyprland's native global dispatcher |
+| `Ctrl+Super+Q` | Lock the screen, matching macOS Control+Command+Q |
 | `Ctrl+W` | Passed to the focused application (including Windows RDP) |
-| `Ctrl+Shift+W` | Close the focused window or application tab |
+| `Ctrl+Shift+W` | Fallback close for the focused window or application tab |
 | `Super+Shift+V` / `Alt+Shift+V` | Clipboard manager |
 | `Super+Return` / `Alt+Return` | Default terminal via `omarchy-launch-terminal` |
 
