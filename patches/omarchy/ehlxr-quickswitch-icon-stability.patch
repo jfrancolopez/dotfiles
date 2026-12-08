@@ -1,5 +1,13 @@
 --- a/Service.qml
 +++ b/Service.qml
+@@ -23,6 +23,7 @@
+     property int selected: 0
+     property bool sawKeyEvent: false
+     property bool modsHeld: false
++    property bool releasePending: false
+     property string pendingAddr: ""
+     property real lastRefreshTime: 0
+ 
 @@ -214,10 +214,12 @@
                  workspaceName: c.workspace ? c.workspace.name : "-",
                  fhid: c.focusHistoryID === undefined ? 0 : c.focusHistoryID,
@@ -14,7 +22,12 @@
              // Never screencopy password managers, auth prompts or private
              // browsing windows; they fall back to the app icon.
              rec.sensitive = Logic.isSensitive(rec.cls, rec.title)
-@@ -237,7 +239,7 @@
+@@ -233,11 +236,12 @@
+         root.selected = 0
+         root.sawKeyEvent = false
+         root.modsHeld = false
++        root.releasePending = false
+         root.open = true
      }
  
      function iconPathFor(cls, title) {
@@ -23,7 +36,44 @@
      }
  
      LazyLoader {
-@@ -453,11 +455,13 @@
+@@ -291,21 +295,32 @@
+                     // can never leave the exclusive keyboard grab stuck. A
+                     // failing hyprctl also closes the strip.
+                     onTriggered: {
+-                        if (root.sawKeyEvent && !root.modsHeld) panel.activate()
+-                        else modCheck.running = true
++                        // A layer-surface focus change can deliver a synthetic
++                        // modifier release while SUPER is still physically
++                        // held. Always ask Hyprland before closing; the
++                        // previous local modsHeld flag cannot distinguish that
++                        // synthetic release from the real one.
++                        modCheck.running = true
+                     }
+                 }
+ 
+                 Process {
+                     id: modCheck
+                     command: ["hyprctl", "eval",
+-                        'error(tostring(hl.is_key_down("Super_L") or hl.is_key_down("Super_R")))']
++                        'error(tostring(hl.is_key_down("Super_L") or hl.is_key_down("Super_R") or hl.is_key_down("Alt_L") or hl.is_key_down("Alt_R")))']
+                     stdout: StdioCollector {
+                         onStreamFinished: {
+                             if (!root.open) return
+                             if (Date.now() - root.lastRefreshTime < 300) return
+-                            if (!text.trim().endsWith("true"))
++                            const held = text.trim().endsWith("true")
++                            if (held) {
++                                root.modsHeld = true
++                                root.releasePending = false
++                            } else {
++                                root.modsHeld = false
++                                root.releasePending = false
+                                 panel.activate()
++                            }
+                         }
+                     }
+                 }
+@@ -453,11 +486,13 @@
                                          // Grab a frame as soon as a source is set
                                          // (kicks off context setup immediately).
                                          onCaptureSourceChanged: {
@@ -64,6 +114,21 @@
                                          }
                                      }
                                  }
+@@ -602,8 +647,13 @@
+                             // grab and deliver a synthetic SUPER release; ignore
+                             // it right after a quit so the strip survives.
+                             if (Date.now() - root.lastRefreshTime < 200) return
++                            // Do not close directly from the Qt event. A layer
++                            // focus transition can synthesize this release
++                            // before the physical modifier is up. Let the
++                            // Hyprland key-state check decide.
++                            root.releasePending = true
+                             root.modsHeld = false
+-                            panel.activate()
++                            modCheck.running = true
+                         } else {
+                             root.modsHeld = true
+                         }
 --- a/logic.js
 +++ b/logic.js
 @@ -60,21 +60,45 @@
