@@ -1,0 +1,9 @@
+{
+  "name": "com.dotfiles.chatgpt_link_router",
+  "description": "Open links from the ChatGPT Chromium app in the system browser",
+  "path": "/home/jfranco/.local/bin/dotfiles-open-chatgpt-link",
+  "type": "stdio",
+  "allowed_origins": [
+    "chrome-extension://filnapbinoglhgaaeejkmdhieebfchlj/"
+  ]
+}

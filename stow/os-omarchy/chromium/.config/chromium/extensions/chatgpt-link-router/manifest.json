@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "Open ChatGPT links in the default browser",
+  "version": "1.0.0",
+  "description": "Route external links opened from ChatGPT to the system browser.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAiPPIvAu20/bKROHHArtQCUCCLuZdYbUlMsAP7dge5OT7mxmzSdEXVB5pNTv76XHZzdmZ4fW+Rz9ln99PCDH5Bwl8QZTpfkjHCNJucg4NbjWEkTWme+1cn9ZwlUmvTFcAa+g9vO3iDJsd7ttKZ+kYWLB12P/9OFhWRJf1sqfGd4UBt30+IhJqwfcYp0f/9xdrU7AHmNegK30KUgsOZMGXEUVIz6IFXeKKETzXJpDndRICNw2Np6+rtT5hUFt+5pF3MyJKaYQ8u1cULYj74h7imdg5v/Y3gvSTrxYoTlVHoWvLUeRu7XhJQBn8+Ju119MCm/7y1oOOpubUMaVR+92ZxwIDAQAB",
+  "permissions": [
+    "nativeMessaging",
+    "tabs",
+    "webNavigation"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  }
+}
