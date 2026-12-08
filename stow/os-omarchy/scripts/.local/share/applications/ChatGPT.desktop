@@ -1,0 +1,11 @@
+[Desktop Entry]
+Version=1.0
+Name=ChatGPT
+Comment=Open ChatGPT in Zen Browser
+Exec=zen-browser --new-window https://chatgpt.com/
+StartupWMClass=zen
+Terminal=false
+Type=Application
+Icon=chatgpt
+StartupNotify=true
+Categories=Network;WebBrowser;
