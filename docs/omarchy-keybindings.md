@@ -98,6 +98,7 @@ The Shift variants move the focused window and follow it:
 | `Ctrl+W` | Passed to the focused application (including Windows RDP) |
 | `Ctrl+Shift+W` | Fallback close for the focused window or application tab |
 | `Super+Shift+V` / `Alt+Shift+V` | Clipboard manager |
+| `Super+Shift+A` | Open ChatGPT in a new Zen Browser window |
 | `Super+Return` / `Alt+Return` | Default terminal via `omarchy-launch-terminal` |
 
 Ghostty is the default terminal through both `$TERMINAL=ghostty` and
