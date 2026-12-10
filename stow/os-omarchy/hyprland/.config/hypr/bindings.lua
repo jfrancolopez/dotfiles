@@ -26,6 +26,11 @@ local function active_window_is_terminal()
   return false
 end
 
+local function active_window_is_folio()
+  local window = hl.get_active_window()
+  return window ~= nil and (window.class or ""):lower() == "folio"
+end
+
 local function universal_shortcut(default_mods, default_key, terminal_mods, terminal_key)
   return function()
     if active_window_is_terminal() then
@@ -62,6 +67,9 @@ unbind("SUPER + SHIFT + V")
 unbind("ALT + SHIFT + V")
 unbind("SUPER + SHIFT + N")
 unbind("SUPER + T")
+-- Repurposed below for Finder-style delete in Files, preserving transparency
+-- toggle behavior in every other window.
+unbind("SUPER + BACKSPACE")
 
 bind_exec("SUPER + RETURN", "Terminal", "omarchy-launch-terminal")
 bind_exec("ALT + RETURN", "Terminal", "omarchy-launch-terminal")
@@ -327,6 +335,16 @@ end
 -- App launchers.
 bind_exec("ALT + B", "Brave", "uwsm-app -- brave")
 bind_exec("ALT + SHIFT + B", "Firefox", "uwsm-app -- firefox")
+
+-- Match Finder's Command+Backspace inside Files: Folio's Delete key moves the
+-- selection to Trash. Outside Folio, retain Omarchy's transparency toggle.
+o.bind("SUPER + BACKSPACE", "Delete in Files / Toggle transparency", function()
+  if active_window_is_folio() then
+    send_shortcut_once("", "Delete")()
+  else
+    hl.dispatch(hl.dsp.exec_cmd("omarchy-hyprland-window-transparency-toggle"))
+  end
+end)
 
 -- Keep quick surfaces clean and reusable.
 o.window("^(omarchy-quick-notes|omarchy-todo-drawer|omarchy-quake-terminal)$", { float = true })

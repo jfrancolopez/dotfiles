@@ -81,6 +81,8 @@ Omarchy desktop window-manager shortcuts are documented in
 Local Ollama/OpenCode workflow: [`local-llm.md`](local-llm.md). For leaving
 fornax online safely: [`fornax-away-mode.md`](fornax-away-mode.md).
 
+Shared Omarchy Espanso snippets and GUI editing: [`espanso.md`](espanso.md).
+
 Fallback if PATH is broken:
 
 ```bash

@@ -99,6 +99,8 @@ The Shift variants move the focused window and follow it:
 | `Ctrl+Shift+W` | Fallback close for the focused window or application tab |
 | `Super+Shift+V` / `Alt+Shift+V` | Clipboard manager |
 | `Super+Return` / `Alt+Return` | Default terminal via `omarchy-launch-terminal` |
+| `Super+Backspace` in Files | Move selected files to Folio Trash (same as `Delete`) |
+| `Super+Backspace` elsewhere | Toggle Omarchy window transparency |
 
 Ghostty is the default terminal through both `$TERMINAL=ghostty` and
 `~/.config/xdg-terminals.list`.

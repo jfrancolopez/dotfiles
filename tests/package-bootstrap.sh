@@ -119,6 +119,9 @@ if validate_aur_package_names >/dev/null 2>&1; then
   fail 'source AUR package was accepted without override'
 fi
 
+printf '%s\n' espanso-wayland >"$tmp/packages/profile-test-omarchy/aur.txt"
+validate_aur_package_names >/dev/null 2>&1 || fail 'documented Espanso source-build exception was rejected'
+
 mkdir -p \
   "$tmp/packages/os-macos" \
   "$tmp/packages/profile-test-macos"

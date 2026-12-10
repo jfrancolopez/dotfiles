@@ -436,10 +436,12 @@ install_missing_omarchy_packages() {
     return 0
   fi
 
+  prepare_omarchy_espanso_upgrade "$dry" || return 1
   ensure_paru_available "$dry" "${declared_aur[@]}" || return 1
   if [[ ${#missing_aur[@]} -eq 0 ]]; then
     ok "all AUR profile packages installed"
-    return 0
+    install_or_update_omarchy_espanso_gui "$dry"
+    return $?
   fi
 
   aur_mgr="$(aur_pkg_manager)"
@@ -471,7 +473,131 @@ install_missing_omarchy_packages() {
       fi
     done
   fi
+  install_or_update_omarchy_espanso_gui "$dry"
 }
+
+# Replace the known-broken Debian binary package before installing the native
+# Arch build. This is limited to the explicit package migration in our profile.
+prepare_omarchy_espanso_upgrade() {
+  local dry="$1"
+  local pacman_args=(-R --noconfirm)
+
+  package_declared espanso-wayland || return 0
+  _pkg_installed espanso-wayland-bin || return 0
+
+  if [[ "$dry" -eq 1 ]]; then
+    dim "  would remove incompatible espanso-wayland-bin before installing espanso-wayland"
+    return 0
+  fi
+  if ! confirm "Remove incompatible espanso-wayland-bin before installing espanso-wayland?"; then
+    warn "keeping espanso-wayland-bin; native Espanso migration skipped"
+    return 1
+  fi
+  if ! have_tty; then
+    warn "replacing espanso-wayland-bin requires a TTY for sudo"
+    return 1
+  fi
+
+  info "Removing incompatible espanso-wayland-bin"
+  # shellcheck disable=SC2024
+  if ! sudo pacman "${pacman_args[@]}" espanso-wayland-bin </dev/tty; then
+    warn "failed to remove espanso-wayland-bin; native Espanso migration stopped"
+    return 1
+  fi
+  ok "removed espanso-wayland-bin"
+}
+
+# Espanso GUI publishes a prebuilt Arch package outside the AUR. Install the
+# latest stable release only after verifying the checksum advertised by GitHub.
+install_or_update_omarchy_espanso_gui() (
+  local dry="$1" arch tag version asset installed_version download_url digest
+  local release_json package_file expected_sha actual_sha
+  local pacman_args=(-U --needed)
+
+  arch="$(uname -m)"
+  if [[ "$arch" != "x86_64" ]]; then
+    warn "Espanso GUI's prebuilt Arch package is not available for $arch; skipping"
+    return 0
+  fi
+  if [[ "$dry" -eq 1 ]]; then
+    dim "  would check the latest stable Espanso GUI Arch package and install/update it after SHA-256 verification"
+    return 0
+  fi
+  for cmd in curl jq sha256sum vercmp pacman; do
+    if ! command -v "$cmd" >/dev/null 2>&1; then
+      warn "$cmd is required to install/update the verified Espanso GUI Arch package"
+      return 1
+    fi
+  done
+
+  local tmpdir
+  tmpdir="$(mktemp -d)"
+  trap 'rm -rf "$tmpdir"' EXIT
+  release_json="$tmpdir/release.json"
+  if ! curl -fsSL --retry 3 --connect-timeout 10 \
+    https://api.github.com/repos/johannjdk/espanso-gui/releases/latest \
+    -o "$release_json"; then
+    warn "could not check the latest Espanso GUI release; leaving the installed version unchanged"
+    return 1
+  fi
+
+  tag="$(jq -r '.tag_name // empty' "$release_json")"
+  if [[ ! "$tag" =~ ^v[0-9]+([.][0-9]+)*$ ]]; then
+    warn "unexpected Espanso GUI release tag from GitHub: ${tag:-missing}"
+    return 1
+  fi
+  version="${tag#v}"
+  asset="espanso-gui-qt-${version}-linux-arch.pkg.tar.zst"
+  installed_version="$(pacman -Q espanso-gui-qt 2>/dev/null | awk '{print $2}' || true)"
+  if [[ -n "$installed_version" ]]; then
+    # Pacman includes pkgrel (for example 1.3.6-1); compare the upstream
+    # release version to avoid reinstalling an identical Arch package.
+    installed_version="${installed_version#*:}"
+    installed_version="${installed_version%-*}"
+    if [[ "$(vercmp "$installed_version" "$version")" -ge 0 ]]; then
+      ok "Espanso GUI current: $installed_version"
+      return 0
+    fi
+  fi
+
+  download_url="$(jq -r --arg asset "$asset" '.assets[] | select(.name == $asset) | .browser_download_url' "$release_json")"
+  digest="$(jq -r --arg asset "$asset" '.assets[] | select(.name == $asset) | .digest // empty' "$release_json")"
+  if [[ "$download_url" != "https://github.com/johannjdk/espanso-gui/releases/download/$tag/$asset" ]]; then
+    warn "latest Espanso GUI release does not include the expected Arch package: $asset"
+    return 1
+  fi
+  if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+    warn "latest Espanso GUI release metadata has no usable SHA-256 digest for $asset"
+    return 1
+  fi
+
+  package_file="$tmpdir/$asset"
+  info "Downloading Espanso GUI $version Arch package"
+  if ! curl -fsSL --retry 3 --connect-timeout 10 "$download_url" -o "$package_file"; then
+    warn "failed to download Espanso GUI package: $download_url"
+    return 1
+  fi
+  expected_sha="${digest#sha256:}"
+  actual_sha="$(sha256sum "$package_file" | awk '{print $1}')"
+  if [[ "$actual_sha" != "$expected_sha" ]]; then
+    warn "Espanso GUI package SHA-256 mismatch; refusing to install"
+    return 1
+  fi
+
+  [[ "${DOTFILES_ASSUME_YES:-0}" == "1" ]] && pacman_args+=(--noconfirm)
+  info "Installing verified Espanso GUI $version package with pacman"
+  if have_tty; then
+    # shellcheck disable=SC2024
+    if ! sudo pacman "${pacman_args[@]}" "$package_file" </dev/tty; then
+      warn "failed to install Espanso GUI Arch package"
+      return 1
+    fi
+  elif ! sudo pacman "${pacman_args[@]}" "$package_file"; then
+    warn "failed to install Espanso GUI Arch package"
+    return 1
+  fi
+  ok "Espanso GUI installed/updated to $version"
+)
 
 # --- update --------------------------------------------------------------
 cmd_update() {
@@ -481,7 +607,7 @@ cmd_update() {
 
   info "Update plan for $(detect_hostname) ($(detect_os)); profile: $(active_profile):"
   if [[ "$(detect_os)" == "omarchy" ]]; then
-    printf '  1. git pull --ff-only\n  2. install pacman profile packages\n  3. install paru/AUR profile packages\n  4. re-stow layers (conflict wizard; never silently overwritten)\n  5. targeted desktop/system refreshes\n'
+    printf '  1. git pull --ff-only\n  2. install pacman profile packages\n  3. install paru/AUR packages and verified Espanso GUI release\n  4. re-stow layers (conflict wizard; never silently overwritten)\n  5. targeted desktop/system refreshes\n'
   elif [[ "$(detect_os)" == "macos" ]]; then
     printf '  1. git pull --ff-only\n  2. install brew formulae\n  3. install brew casks + App Store apps\n  4. re-stow layers (conflict wizard; never silently overwritten)\n  5. targeted refreshes\n'
   else
@@ -712,6 +838,7 @@ configure_declared_services() {
     return 0
   fi
   [[ "$(detect_os)" == "omarchy" ]] || return 0
+  configure_omarchy_espanso "$dry" || true
   configure_omarchy_lanmouse "$dry" || true
   configure_omarchy_kdeconnect "$dry" || true
   configure_omarchy_clipboard_notify "$dry" || true
@@ -729,6 +856,41 @@ configure_declared_services() {
     sudo systemctl enable --now tailscaled.service
   else
     warn "tailscaled.service not started; run: sudo systemctl enable --now tailscaled.service"
+  fi
+}
+
+# Espanso's shared configuration is stowed from the repo. The unit waits for
+# Omarchy's graphical session so Wayland/display environment is available.
+configure_omarchy_espanso() {
+  local dry="$1"
+  package_declared espanso-wayland || return 0
+  if [[ "$dry" -eq 1 ]]; then
+    dim "  would enable/restart the stowed espanso.service user unit"
+    return 0
+  fi
+  if [[ ! -x /usr/bin/espanso ]]; then
+    warn "espanso-wayland is declared but /usr/bin/espanso is missing; rerun dotfiles update after package installation"
+    return 0
+  fi
+  if ! systemd_user_ready; then
+    warn "user systemd manager is not reachable; espanso.service will be enabled on the next dotfiles update"
+    return 0
+  fi
+  systemctl --user daemon-reload >/dev/null 2>&1 || true
+  if ! systemctl --user enable espanso.service >/dev/null 2>&1; then
+    warn "failed to enable espanso.service; check that the stowed unit exists"
+    return 1
+  fi
+  if systemctl --user restart espanso.service >/dev/null 2>&1; then
+    if systemd_user_unit_active espanso.service; then
+      ok "espanso service running"
+    else
+      warn "espanso.service started but is not staying up; inspect: journalctl --user -u espanso.service -n 30"
+      return 1
+    fi
+  else
+    warn "failed to start espanso.service; inspect: journalctl --user -u espanso.service -n 30"
+    return 1
   fi
 }
 

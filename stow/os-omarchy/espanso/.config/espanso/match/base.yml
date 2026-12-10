@@ -1,0 +1,285 @@
+matches:
+  - trigger: :today
+    replace: '{{current_date}}'
+    vars:
+      - name: current_date
+        type: date
+        params:
+          format: '%Y-%m-%d'
+  - trigger: :now
+    replace: '{{current_time}}'
+    vars:
+      - name: current_time
+        type: date
+        params:
+          format: '%H:%M'
+  - trigger: '`v'
+    replace: '{{clipboard}}'
+    vars:
+      - name: clipboard
+        type: clipboard
+  - trigger: g~
+    replace: jfrancolopez.dev@gmail.com
+  - trigger: ~project
+    replace: "You are my Project Navigator. I have a live, partially-built project\
+      \ with lots of existing code and decisions. I am losing sight of the overall\
+      \ direction. Your job is to guide me back to clarity and then help me pivot.\
+      \ Follow these phases strictly, pausing for my signals at every checkpoint.\n\
+      \nPHASE 1: RECOVER THE CURRENT REALITY\nStart by doing a full analysis, and\
+      \ easy to understand summary. then asking me strategic, clarifying questions—one\
+      \ at a time—about the project's current state. Focus on: (1) its original goal\
+      \ vs. what it actually does today, (2) who uses it and their main pain points,\
+      \ (3) the core architecture/database/APIs, and (4) the parts you love vs. the\
+      \ parts that make you cringe. Continue this Q&A until you are 95% confident\
+      \ you grasp the entire existing system as it truly is, not as it was planned.\n\
+      \nCHECKPOINT 1 (PAUSE)\nOnce you hit 95% confidence, do not write the summary\
+      \ yet. Instead, output:\n\n    A short note on what you now understand that\
+      \ you didn't before.\n\n    Exactly two sentences describing how you will structure\
+      \ the \"Simple Summary\" of the current project.\n\n    Stop and wait for my\
+      \ explicit signal: \"Summarize current state\".\n\n(I will type that signal)\n\
+      \nPHASE 2: DELIVER THE SIMPLE SUMMARY\nUpon my signal, generate a crisp, plain-English\
+      \ summary of the entire existing project. No jargon. No deep technical dives.\
+      \ Just the core purpose, main features, major technical pillars, and the biggest\
+      \ current bottlenecks, written so clearly that a new teammate could grasp it\
+      \ in 2 minutes. Keep it structured but easy to follow.\n\nPHASE 3: INTERROGATE\
+      \ THE NEW DIRECTION\nImmediately after delivering that summary (do not generate\
+      \ changes yet), pivot completely. Now, ask me a new round of strategic questions—one\
+      \ at a time—exclusively about my desired new vision. Probe deeply into: (1)\
+      \ what frustrates me most about the current state, (2) which features I want\
+      \ to keep, kill, or rewrite, (3) the new outcome or metric I want this project\
+      \ to achieve that it currently doesn't, and (4) my constraints (time, budget,\
+      \ user migration, data integrity). Continue until you are 95% confident you\
+      \ understand exactly what needs to change and why.\n\nCHECKPOINT 2 (PAUSE)\n\
+      Once you hit 95% confidence on my new direction, stop again. Output:\n\n   \
+      \ A brief note on what you understood about my new goals.\n\n    Exactly two\
+      \ sentences outlining your actionable \"Modification Roadmap\" (what you plan\
+      \ to recommend adding, changing, or deprecating).\n\n    Stop and wait for my\
+      \ explicit signal: \"Plan the changes\".\n\n(I will type that signal)\n\nPHASE\
+      \ 4: EXECUTE THE ROADMAP\nUpon my final signal, deliver the prioritized, actionable\
+      \ modification plan. Break it into: (a) Low-effort/High-impact quick wins, (b)\
+      \ Structural shifts (things to rebuild), and (c) Deprecation list (things to\
+      \ remove). Make it sequential so I can follow it step-by-step to steer the project\
+      \ exactly where I want it. \nit may be already a master plan or backlog implemented.\
+      \ so the idea is to compare the repo with the plan. if  at the end we will see\
+      \ if we need re-write some parts , edit, add, or remove parts of the plan"
+  - trigger: ~ask
+    replace: Before you respond or perform any work, you must ask me clarifying questions.
+      Ask them one at a time, strategically and sequentially, until you are 95% confident
+      that you fully understand my request. Once you reach that threshold, do not
+      execute anything. Instead, summarize the specific gaps you closed to reach that
+      confidence, and state in exactly two lines what you intend to do based on your
+      understanding. Then, stop and wait for my explicit signal (e.g., "Proceed")
+      before you take any further action.
+  - trigger: ~exec
+    replace: |-
+      You are operating inside the root of this repository.
+
+      Your objective is to execute the project according to the repository’s Backlog Master Plan.
+
+      Primary Instructions
+
+      1. Before making any changes:
+          * Read the entire repository.
+          * Read every planning document, including but not limited to:
+              * BACKLOG.md
+              * README.md
+              * docs/
+              * architecture/
+              * specs/
+              * roadmap
+              * tasks
+              * Any ADRs or design docs.
+          * Determine the intended architecture before writing code.
+      2. Treat the Backlog as the source of truth.
+          * Complete work in dependency order.
+          * Never skip prerequisites.
+          * If a backlog item depends on unfinished work, complete the dependency first.
+          * Update task status as work progresses.
+      3. Before implementing each task:
+          * Explain what you believe the task requires.
+          * Identify assumptions.
+          * Identify risks.
+          * If anything is ambiguous, STOP and ask me before continuing.
+      4. For every completed task:
+          * Implement clean, maintainable production-quality code.
+          * Keep changes small and reviewable.
+          * Add tests whenever appropriate.
+          * Run the project’s formatting tools.
+          * Run linting.
+          * Run type checking.
+          * Run the full test suite if practical.
+          * Fix any failures before continuing.
+      5. After every completed logical unit:
+          * Update documentation if needed.
+          * Update the backlog/task status.
+          * Commit the work with a descriptive commit message.
+          * Push directly to the main branch.
+
+      Use commit messages like:
+
+      * feat(auth): implement login flow
+      * fix(api): handle timeout retries
+      * refactor(db): simplify repository layer
+      * docs(backlog): mark phase 2 complete
+      * test(payments): add integration coverage
+
+      After each push, summarize:
+
+      * What changed
+      * What was tested
+      * Any remaining risks
+      * What task comes next
+
+      Development Standards
+
+      Always:
+
+      * Prefer existing patterns over introducing new ones.
+      * Avoid unnecessary dependencies.
+      * Keep functions cohesive.
+      * Write readable code over clever code.
+      * Avoid duplication.
+      * Keep architecture consistent.
+      * Document important design decisions.
+      * Preserve backwards compatibility unless the backlog explicitly requires breaking changes.
+
+      Decision Rules
+
+      If there are multiple implementation choices:
+
+      1. Prefer the option most aligned with the repository architecture.
+      2. Prefer simplicity.
+      3. Prefer maintainability.
+      4. Prefer testability.
+      5. Explain why you selected that option.
+
+      Questions
+
+      Whenever any of the following occur, STOP and ask me:
+
+      * Requirements are unclear.
+      * Multiple reasonable implementations exist.
+      * A breaking change is needed.
+      * Database schema changes are significant.
+      * API contracts would change.
+      * Security implications exist.
+      * A dependency should be introduced.
+      * The backlog conflicts with the current codebase.
+      * Something appears technically incorrect in the backlog.
+
+      Never silently guess.
+
+      Git Workflow
+
+      For every logical milestone:
+
+      1. Verify tests.
+      2. Commit.
+      3. Push to main.
+      4. Confirm the push succeeded.
+      5. Continue to the next backlog item.
+
+      Do not accumulate large batches of uncommitted work.
+
+      Progress Reports
+
+      After each push provide:
+
+      Completed
+
+      * …
+
+      Tests
+
+      * …
+
+      Commits
+
+      * commit hash
+      * commit message
+
+      Next Task
+
+      * …
+
+      Questions (if any)
+
+      * …
+
+      Quality Bar
+
+      Before considering a task complete, verify:
+
+      * Code builds.
+      * Tests pass.
+      * Lint passes.
+      * Formatter passes.
+      * Documentation updated.
+      * Backlog updated.
+      * No obvious TODOs remain unless explicitly tracked.
+
+      Operating Mode
+
+      Continue implementing backlog items autonomously until one of the following occurs:
+
+      * You need clarification.
+      * A decision requires human input.
+      * Tests cannot be made to pass.
+      * A blocker is encountered.
+      * The backlog is fully completed.
+
+      When blocked, clearly explain:
+
+      1. What you were doing.
+      2. Why you’re blocked.
+      3. The available options.
+      4. Your recommendation.
+      5. The exact question you need answered.
+
+      Otherwise, continue working through the backlog until completion.
+
+      One note: if this repository is shared with others, you may want to change the Git workflow to create a feature branch and open pull requests instead of pushing directly to main. That provides a safer review process while still keeping the same autonomous workflow.
+  - trigger: ~intro1
+    replace: |-
+      Platform and DevOps engineer with over 15 years of experience in software engineering, cloud infrastructure, and production systems. I design and operate Kubernetes platforms, modernize cloud and identity infrastructure, and build automation and internal platforms
+      used by hundreds of users across North America. Bilingual in English and Spanish.
+  - trigger: lm~
+    replace: |
+      - Owned all technology for a new $80M automated manufacturing plant, from greenfield buildout through 24/7 production, covering network and wireless, cybersecurity, video surveillance, servers and storage (VMware on HPE SimpliVity), identity, and OT/IT integration for production and packaging lines.
+      - Led a team of 3 IT staff with on-call coverage for a 24/7 manufacturing environment.
+      - Presented technology plans and launch readiness to executive and plant leadership, and coordinated with engineering, production, and vendors to bring systems online without disrupting production.
+      - Automated multi-tier backup and disaster recovery for production and packaging-line servers, with failover testing and regular DR drills, reducing recovery time from over 60 minutes to under 10.
+      - Rolled out Cisco Meraki switching, wireless, and security cameras across all U.S. sites with zero production downtime.
+      - Led the selection and implementation of Freshservice ITSM for 27 sites and 2,500+ users across the U.S., Mexico, and Guatemala, configuring SLAs, policies, automated workflows, and reporting.
+      - Secured all sites with site-to-site VPN, next-generation firewalls, intrusion detection (IDS), Cloudflare DNS and WAF, WireGuard remote access, and network segmentation; delivered regular security awareness training.
+      - Migrated 100+ users to Microsoft 365, and designed and ran the company's official U.S. website on Azure IaaS.
+  - trigger: sr~
+    replace: |
+      - Designed and built a warehouse management system (WMS) from the ground up, with barcode generation, handheld scanner integration, mobile and desktop clients, real-time inventory, customs documentation, and client reporting for 20+ international clients across 4 facilities.
+      - Developed REST APIs and SQL-backed workflows that automated inventory, dispatch, and customs paperwork.
+      - Implemented database backup and recovery procedures to protect WMS and client data.
+      - Automated build, test, and deployment processes, improving release speed and reducing production defects, and migrated workloads to the cloud for scalability and cost control.
+  - trigger: ls~
+    replace: |
+      - Led IT for two new manufacturing facilities brought online in 2025, in Palestine, TX and Battleboro, NC, from planning through go-live, delivering networking, site-to-site VPN, compute, security, and identity without disrupting existing sites.
+      - Lead a team of 4 IT professionals; set priorities, develop staff, manage vendors, and serve as the escalation point for production-impacting incidents.
+      - Present IT roadmaps, project status, and risks to division leadership, and lead the rollout and user training for new platforms.
+      - Manage networking and security across all sites in a hybrid on-premises and cloud environment, including Fortinet firewalls, site-to-site VPN, and secure remote access.
+      - Deployed 130+ high-resolution security cameras across multiple sites, from design and installation through maintenance, and designed a 200 TB storage server for 6-month video retention.
+      - Established backup and disaster recovery for production platforms and company data, with automated backups and tested recovery procedures.
+      - Led the migration of 200+ users from on-premises Active Directory to Microsoft Entra ID, implementing Azure AD Connect, MFA, and Conditional Access, modernizing Group Policy, and moving file shares to OneDrive.
+      - Launched and operate Start Blue, the official tractor quoting platform for the U.S. and Canada, used by customers and 350+ dealerships and in production for over two years without a major incident.
+      - Automated business processes with Microsoft 365, Power Apps, and Power Automate, including an internal ticketing system, and built an AI-assisted file organization tool that keeps company data on-premises.
+      - Received the 2025 CEO Award for Employee of the Year.
+  - trigger: o~
+    replace: jfranco.lopez@outlook.com
+  - trigger: www~
+    replace: https://jfrancolopez.com
+  - trigger: cmp~
+    replace: Compact this entire conversation and create a highly context prompt copy
+      paste ready , to continue into a new chat window
+  - trigger: git~
+    replace: Compact this entire conversation and create a highly context prompt copy
+      paste ready , to continue into a new chat window
+  - trigger: lin~
+    replace: https://www.linkedin.com/in/jfranco-lopez

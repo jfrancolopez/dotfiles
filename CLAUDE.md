@@ -75,8 +75,12 @@ package, binary AUR package (`*-bin`), then source build only when unavoidable.
 When a package exists as `foo`, `foo-bin`, and `foo-git`, declare `foo` in
 `pacman.txt` if it is in the official repositories; otherwise declare `foo-bin`
 in `aur.txt`. Do not declare `foo-git` or other source-built AUR packages unless
-there is no maintained binary equivalent and the exception is documented in the
-validation allowlist.
+there is no maintained compatible binary equivalent and the exception is
+documented in the validation allowlist.
+
+Espanso is an explicit compatibility exception: the repackaged
+`espanso-wayland-bin` crashes in Arch's wxGTK at startup, so use the native
+source-built `espanso-wayland` package.
 
 Binary AUR helpers can still be incompatible with current Arch libraries. For
 example, `paru-bin` may lag pacman/libalpm and require an older `libalpm.so`.
@@ -111,6 +115,8 @@ dotfiles apply
 - Ghostty: `stow/global/ghostty/.config/ghostty/config`.
 - Alacritty: `stow/global/alacritty/.config/alacritty/alacritty.toml`.
 - Atuin: `stow/global/atuin/.config/atuin/config.toml`.
+- Espanso shared Omarchy snippets: `stow/os-omarchy/espanso/.config/espanso/`;
+  GUI edits are synced through Git (see `docs/espanso.md`).
 - Omarchy monitor scale: profile `monitors.lua`, never the OS layer.
 - KVM sharing (lan-mouse) peers/positions: profile
   `lan-mouse/.config/lan-mouse/config.toml`; workflow in `docs/kvm-sharing.md`.

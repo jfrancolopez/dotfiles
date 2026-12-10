@@ -11,14 +11,17 @@ package_items() {
 
 known_aur_package() {
   case "$1" in
-    paru-bin|brave-bin|zen-browser-bin) return 0 ;;
+    paru-bin|brave-bin|espanso-wayland|zen-browser-bin) return 0 ;;
     *) return 1 ;;
   esac
 }
 
 allowed_source_aur_package() {
   case "$1" in
-    # Source-built AUR packages must be explicitly justified here.
+    # The prebuilt espanso-wayland-bin Debian binary repeatedly segfaults in
+    # Arch's wxGTK at startup. Build the native Wayland package against system
+    # libraries until a compatible maintained binary is available.
+    espanso-wayland) return 0 ;;
     *) return 1 ;;
   esac
 }

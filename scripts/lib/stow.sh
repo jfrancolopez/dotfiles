@@ -25,6 +25,10 @@ stow_package_conflicts() {
       if [[ "$link_target" == "$src" || "$link_target" == "${src#"$HOME"/}" ]]; then
         continue
       fi
+    fi
+    if [[ -L "$target" || "$layer/$pkg" == "os-omarchy/espanso" ]]; then
+      # Also recognize files reached through Espanso's folded directory
+      # symlink: the leaf itself is not a symlink, but resolves to the repo.
       src_resolved="$(readlink -f "$src" 2>/dev/null || true)"
       target_resolved="$(readlink -f "$target" 2>/dev/null || true)"
       if [[ -n "$src_resolved" && "$src_resolved" == "$target_resolved" ]]; then
@@ -44,6 +48,18 @@ stow_backup_conflicts() {
     mkdir -p "$(dirname "$dest")"
     mv "$target" "$dest"
   done
+}
+
+stow_validate_espanso_root() {
+  local expected actual
+  expected="$(readlink -f "$DOTFILES_DIR/stow/os-omarchy/espanso/.config/espanso" 2>/dev/null || true)"
+  actual="$(readlink -f "$HOME/.config/espanso" 2>/dev/null || true)"
+  if [[ -L "$HOME/.config/espanso" && -n "$expected" && "$actual" == "$expected" ]]; then
+    return 0
+  fi
+  warn "Espanso config directory is not linked as a whole to the dotfiles repo"
+  warn "move any extra files from ~/.config/espanso into stow/os-omarchy/espanso/.config/espanso, then run dotfiles apply"
+  return 1
 }
 
 stow_conflict_choice() {
@@ -83,7 +99,12 @@ stow_one_package() {
   local layer="$1" pkg="$2"
   shift 2 || true
   local dir="$DOTFILES_DIR/stow/$layer" conflicts_file conflict_count action backup_root
+  local stow_folding_args=(--no-folding)
   local conflicts=()
+  # Espanso's GUI can create additional YAML files. Folding this dedicated
+  # directory makes ~/.config/espanso itself point into the repo, so new files
+  # are versioned too instead of becoming untracked files beside per-file links.
+  [[ "$layer/$pkg" == "os-omarchy/espanso" ]] && stow_folding_args=()
   conflicts_file="$(mktemp)"
   stow_package_conflicts "$layer" "$pkg" >"$conflicts_file"
   conflict_count="$(wc -l <"$conflicts_file")"
@@ -108,8 +129,14 @@ stow_one_package() {
         ;;
       adopt)
         warn "adopting existing files into repo for $layer/$pkg"
-        stow --no-folding --dir="$dir" --target="$HOME" --adopt "$@" "$pkg"
+        stow "${stow_folding_args[@]}" --dir="$dir" --target="$HOME" --adopt "$@" "$pkg" || {
+          rm -f "$conflicts_file"
+          return 1
+        }
         rm -f "$conflicts_file"
+        if [[ "$layer/$pkg" == "os-omarchy/espanso" ]] && ! stow_validate_espanso_root; then
+          return 1
+        fi
         return 0
         ;;
       skip)
@@ -120,7 +147,10 @@ stow_one_package() {
   fi
 
   rm -f "$conflicts_file"
-  stow --no-folding --dir="$dir" --target="$HOME" "$@" "$pkg"
+  stow "${stow_folding_args[@]}" --dir="$dir" --target="$HOME" "$@" "$pkg" || return 1
+  if [[ "$layer/$pkg" == "os-omarchy/espanso" && " $* " != *" --no "* ]]; then
+    stow_validate_espanso_root
+  fi
 }
 
 # stow_layer <layer-dir-name> [extra stow args...]

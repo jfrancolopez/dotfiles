@@ -1,3 +1,4 @@
 # Omarchy (Arch) AUR packages installed via paru after pacman packages.
 brave-bin
+espanso-wayland
 zen-browser-bin
