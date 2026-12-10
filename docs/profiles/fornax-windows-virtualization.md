@@ -151,18 +151,18 @@ is still not established. The persistent QXL model now has 256 MiB RAM,
 256 MiB VRAM, and 64 MiB VGA memory; no other VM hardware was changed.
 
 The FORNAX profile opts into `virt-viewer` through XWayland with
-`GDK_BACKEND=x11`, `GDK_SCALE=1`, `GDK_DPI_SCALE=1`, `--auto-resize always`,
-and fullscreen. Its Hyprland rule floats the standalone XWayland viewer on
-Samsung `DP-1`; this window-only rule does not set host monitor mode,
-position, or scale, and it does not affect other profiles. SPICE clipboard
-sharing is enabled by default in SPICE-GTK
+`GDK_BACKEND=x11`, `GDK_SCALE=1`, `GDK_DPI_SCALE=1`, and
+`--auto-resize always`, without forcing fullscreen. Its Hyprland rule floats
+the standalone XWayland viewer on Samsung `DP-1`; this window-only rule does
+not set host monitor mode, position, or scale, and it does not affect other
+profiles. SPICE clipboard sharing is enabled by default in SPICE-GTK
 ([reference](https://www.spice-space.org/api/spice-gtk/SpiceGtkSession.html));
 the VM has no clipboard-disable setting. With the viewer open, use normal
 `Ctrl+C`/`Ctrl+V` in either direction. The SPICE agent channel is connected
 and the Windows agent was verified running, so no additional host tool, guest
-driver, or XML change should be needed. Test with harmless text first; clipboard
-contents can be shared automatically while the viewer is connected, so avoid
-copying secrets unless intended.
+driver, or XML change should be needed. Test with harmless text first;
+clipboard contents can be shared automatically while the viewer is connected,
+so avoid copying secrets unless intended.
 
 The remaining manual check is interactive guest resize and clipboard in both
 directions. Start at 2560x1440; try the Samsung's 3840x2160 mode only if Windows
