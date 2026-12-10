@@ -87,6 +87,20 @@ EOF
 cat >"$tmp_dir/bin/stow" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
+layer_dir=""
+pkg=""
+for arg in "$@"; do
+  case "$arg" in
+    --dir=*) layer_dir="${arg#--dir=}" ;;
+    espanso) pkg="$arg" ;;
+  esac
+done
+if [[ "$pkg" == "espanso" && "$layer_dir" == */stow/os-omarchy ]]; then
+  mkdir -p "$HOME/.config"
+  if [[ ! -e "$HOME/.config/espanso" && ! -L "$HOME/.config/espanso" ]]; then
+    ln -s "$layer_dir/espanso/.config/espanso" "$HOME/.config/espanso"
+  fi
+fi
 exit 0
 EOF
 
@@ -172,6 +186,9 @@ for run in 1 2; do
 
   [[ -d "$tmp_dir/home/dotfiles/.git" ]] || fail 'dotfiles repo was not cloned'
   [[ -L "$tmp_dir/home/.local/bin/dotfiles" ]] || fail 'dotfiles CLI was not linked'
+  [[ -L "$tmp_dir/home/.config/espanso" ]] || fail 'Espanso config directory was not stowed as a whole'
+  [[ "$(readlink -f "$tmp_dir/home/.config/espanso")" == "$(readlink -f "$tmp_dir/home/dotfiles/stow/os-omarchy/espanso/.config/espanso")" ]] ||
+    fail 'Espanso config directory does not resolve into the cloned repo'
   [[ -r "$tmp_dir/home/.oh-my-zsh/oh-my-zsh.sh" ]] || fail 'Oh My Zsh was not installed'
 done
 
