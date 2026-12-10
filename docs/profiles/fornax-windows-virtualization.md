@@ -7,6 +7,13 @@ FORNAX has an existing Windows install on a separate internal NVMe disk. If that
 install is used from a VM, choose raw disk mode manually in
 `omarchy-windows-vm-create`. Raw disk mode is never automatic.
 
+The shared `omarchy-windows-vm` launcher defaults to a domain named `windows`.
+FORNAX's existing domain is named `guinds`; the profile setting in
+`stow/profile-fornax-omarchy/dotfiles/.config/dotfiles/windows-vm.conf` makes
+the launcher target the existing VM by default. Use
+`omarchy-windows-vm console` to open its console, or `virsh -c qemu:///system
+list --all` to check its libvirt name and state.
+
 Before using the FORNAX Windows disk in a VM:
 
 - Disable Windows Fast Startup.
