@@ -61,6 +61,26 @@ you need its drivers. Before booting the raw Windows disk, ensure Windows was
 fully shut down (not hibernated), Fast Startup is disabled, and no Windows
 partition is mounted in Linux.
 
+## `guinds` CPU Topology
+
+FORNAX's `guinds` VM was configured with 8 vCPUs but no explicit topology,
+which QEMU presented as 8 sockets with one core each. Windows editions have
+socket limits. The VM now uses 1 socket, 8 cores, and 1 thread; this is a
+performance-oriented adjustment, not a confirmed fix for Startup Repair.
+Verify the persistent configuration with:
+
+```bash
+virsh -c qemu:///system dumpxml --inactive guinds
+```
+
+The `<vcpu>` count and `<cpu>` topology must agree. When changing topology,
+shut down the guest cleanly first, save a local copy of the current XML, and
+use `virsh -c qemu:///system edit guinds`. To undo the change, remove the
+`<topology .../>` element from the `<cpu>` block while the VM is shut off.
+Keep the existing firmware, NVRAM, TPM, disk bus, and disk path untouched;
+hardware identity changes can prompt BitLocker recovery or Windows activation.
+Do not commit TPM state, NVRAM, or private VM exports to Git.
+
 ## Existing `guinds` VM: No Graphical Display
 
 If `virt-viewer` exits immediately and
