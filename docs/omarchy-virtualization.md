@@ -286,8 +286,10 @@ omarchy-windows-vm ip
 
 `console` opens a standalone `virt-viewer` window with automatic resizing. It
 starts a stopped VM first, and repeated menu clicks do not open duplicate
-viewers. Profiles that specify raw-disk identity also get a fail-closed disk
-and domain-definition preflight before startup. On FORNAX, run
+viewers. Profiles may opt into XWayland or fullscreen behavior; FORNAX opens
+fullscreen on its Samsung `DP-1` while other profiles retain their defaults.
+Profiles that specify raw-disk identity also get a fail-closed disk and
+domain-definition preflight before startup. On FORNAX, run
 `omarchy-windows-vm preflight` after any VM XML change; do not start the VM if
 that check fails.
 

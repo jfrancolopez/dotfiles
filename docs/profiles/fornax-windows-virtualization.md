@@ -53,16 +53,20 @@ The successful setup was a combination. SATA, NVMe alone, and disabling
 of these as an independently proven fix.
 
 **Persistent-definition status, verified 2026-12-10:** the verified
-`raw-working.xml` is now the permanent `guinds` definition. A read-only
-inspection confirmed the UUID, direct raw disk path and NVMe bus, host-
-passthrough CPU with VMX disabled, 16 GiB RAM, OVMF Secure Boot and existing
-NVRAM path, TPM 2.0 `tpm-tis` emulator, NIC MAC/model/network, QXL, and
-localhost-only SPICE. The domain is shut off, autostart is disabled, no
-managed-save image exists, and `omarchy-windows-vm preflight` passes against
-the physical disk serial and EFI PARTUUID. At inspection the domain was shut
-off; the subsequent launcher smoke test started it without changing the XML.
-No further XML definition is pending. Do not redefine the domain, alter its
-devices, recreate the TPM, or replace NVRAM as part of display setup.
+`raw-working.xml` is the permanent `guinds` definition. With Windows shut off,
+QXL memory was raised to `ram=262144`, `vram=262144`, and `vgamem=65536`
+(256/256/64 MiB). Before defining the video-only change, the persistent XML
+was backed up outside Git at
+`~/.local/state/libvirt/guinds-before-qxl-memory-20261210-145240.xml` (mode
+600). Reinspection confirmed the UUID, direct raw disk path and NVMe bus,
+host-passthrough CPU with VMX disabled, 16 GiB RAM, OVMF Secure Boot and
+existing NVRAM path, TPM 2.0 `tpm-tis` emulator, NIC MAC/model/network, and
+localhost-only SPICE were preserved. The domain is shut off, autostart is
+disabled, no managed-save image exists, and `omarchy-windows-vm preflight`
+passed against the physical disk serial and EFI PARTUUID while the VM was off.
+A later console smoke test started the VM; it is currently running with
+autostart still disabled and no managed-save image. Do not redefine the domain
+or alter its non-display devices, recreate the TPM, or replace NVRAM.
 
 For any separately approved future XML change, first shut Windows down, save
 the current XML outside Git with mode 600, inspect the proposed change, and
@@ -72,9 +76,11 @@ overlay or use `virsh destroy` as a routine shutdown.
 ### Native Windows Registry Preparation And Rollback
 
 The native preparation already applied was to remove
-`HKLM\SYSTEM\CurrentControlSet\Services\stornvme\StartOverride`; the saved
-pre-change SYSTEM hive is `C:\fornax-stornvme-before.hiv`. Keep that backup
-outside Git. To inspect the current state in an elevated PowerShell:
+`HKLM\SYSTEM\CurrentControlSet\Services\stornvme\StartOverride`. The saved
+backup `C:\fornax-stornvme-before.hiv` contains a hive of the
+`stornvme` service key (`HKLM\SYSTEM\CurrentControlSet\Services\stornvme`),
+not the whole SYSTEM hive. Keep it outside Git. To inspect the current state
+in an elevated PowerShell:
 
 ```powershell
 Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Services\stornvme' |
@@ -82,22 +88,31 @@ Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Services\stornvme' |
 Test-Path 'HKLM:\SYSTEM\CurrentControlSet\Services\stornvme\StartOverride'
 ```
 
-For rollback, mount the saved hive read-only by convention, locate its active
-control set, and restore only the original `StartOverride` DWORD `2=3` (do not
-replace the live SYSTEM hive). The Windows block below has an opt-in rollback
-branch that does exactly that; leave its switch `$false` for normal setup.
-If the saved file will not load or does not contain that value, stop and do
-not improvise a whole-hive restore.
+For rollback, load that service-key hive under a temporary HKLM name, validate
+`Start=0` and `StartOverride` DWORD `2=3`, then restore only that DWORD to the
+live key. Do not load or replace the whole SYSTEM hive. The opt-in rollback
+branch below follows this layout; if the saved file will not load or lacks the
+expected values, stop.
 
 ## Windows Display And SPICE Integration
 
-The reported guest currently has Microsoft Basic Display Adapter
-`10.0.26100.1` at `1280x800`, with no SPICE agent or QEMU guest services.
 The persistent XML has QXL, a `virtio-serial` controller, a SPICE agent channel,
-and localhost-only SPICE. The guest-side plan is the official
+and localhost-only SPICE. Windows-side verification reported 2026-12-10:
+
+- Red Hat QXL controller is OK, driver `10.0.0.21000`; Generic Monitor
+  `QXL0001` is OK.
+- VirtIO Serial Driver and VirtIO Balloon Driver are OK.
+- `spice-agent` is running; `vdagent` and `vdservice` are running; the SPICE
+  channel is connected.
+- Windows was gracefully shut down after verification.
+
+Do not reinstall any guest drivers. The existing driver installation is
+verified; the installation block below is retained for recovery/reference only.
+The official
 [standalone QXL-WDDM-DOD MSI](https://www.spice-space.org/download/windows/qxl-wddm-dod/qxl-wddm-dod-0.21/QxlWddmDod_0.21.0.0_x64.msi)
-and the signed
-[SPICE vdagent MSI](https://github.com/nefarius/vd_agent/releases/download/v0.13.0/spice-vdagent-x64-0.13.0.msi).
+and signed
+[SPICE vdagent MSI](https://github.com/nefarius/vd_agent/releases/download/v0.13.0/spice-vdagent-x64-0.13.0.msi)
+are retained outside the guest as recovery/reference packages.
 The official vdagent 0.10 MSI is unsigned and is not used. Instead use the
 signed MSI from the community-maintained
 [Nefarius SPICE agent fork](https://github.com/nefarius/vd_agent), which
@@ -127,23 +142,24 @@ The Nefarius
 [v0.13.0 release](https://github.com/nefarius/vd_agent/releases/tag/v0.13.0)
 publishes the MSI and matching `.sha256`; its release workflow verifies the
 MSI and binaries with Authenticode. The installer ships the SPICE agent
-executables only; install vioserial separately as below. The SPICE project
+executables only; vioserial is already installed separately. The SPICE project
 does not establish Windows 11 support for its QXL driver: its
 maintainer [said Windows 11 compatibility was expected but untested](https://lists.freedesktop.org/archives/spice-devel/2022-September/052716.html),
-and the VirtIO-Win ISO has no Windows 11 QXL DOD folder. Treat QXL on this
-Windows 11 guest as an explicitly unverified trial, not a supported result.
-The inspected persistent QXL model has 64 MiB RAM, 64 MiB VRAM, and 16 MiB VGA
-memory; those sizes have not been compared with the protected working reference.
-Test the driver and available modes before considering any video-memory change.
+and the VirtIO-Win ISO has no Windows 11 QXL DOD folder. The guest has now
+reported the QXL controller and monitor as OK, but upstream Windows 11 support
+is still not established. The persistent QXL model now has 256 MiB RAM,
+256 MiB VRAM, and 64 MiB VGA memory; no other VM hardware was changed.
 
-The SPICE agent requires the W11 x64 `vioserial` driver. The PowerShell block
-installs only vioserial, QXL DOD, and the signed agent. Windows' `pnputil` must
-accept the signed vioserial catalog; never enable test-signing or bypass
-signature enforcement. Reboot Windows normally if requested. The agent project
-documents dynamic resolution and clipboard with QXL. Resize the
-`virt-viewer` window, press `F11` for fullscreen, and test clipboard both ways.
-Start at `2560x1440`; try `3840x2160` only if Windows exposes it and it remains
-stable. Do not run any all-in-one VirtIO/guest-tools installer or install
+The FORNAX profile opts into `virt-viewer` through XWayland with
+`GDK_BACKEND=x11`, `GDK_SCALE=1`, `GDK_DPI_SCALE=1`, `--auto-resize always`,
+and fullscreen. Its Hyprland rule floats the standalone XWayland viewer on
+Samsung `DP-1`; this window-only rule does not set host monitor mode,
+position, or scale, and it does not affect other profiles. SPICE clipboard
+relies on the already-verified agent and channel.
+The remaining manual check is actual interactive resize/fullscreen/clipboard
+behavior, starting at 2560x1440 and trying the Samsung's 3840x2160 mode if
+Windows exposes it and it remains stable.
+Do not run any all-in-one VirtIO/guest-tools installer or install
 `viostor`/`vioscsi` on this raw-disk VM.
 
 The fallback candidate is the signed VirtIO GPU DOD driver (`viogpudo`) from
@@ -173,17 +189,16 @@ SPICE settings. Recent Windows 11/QEMU reports include
 [display-driver black screens](https://github.com/virtio-win/kvm-guest-drivers-windows/issues/1102),
 so this is a test candidate, not a guaranteed upgrade.
 
-### One Elevated PowerShell Block
+### One Elevated PowerShell Block (Recovery Only)
 
-Run this block in an elevated PowerShell **inside Windows**. By default it
-checks the existing storage-driver preparation, keeps hibernation off,
-installs only the signed W11 vioserial driver plus standalone QXL DOD and SPICE
-agent packages. It verifies pinned hashes and requires a valid Authenticode
-signature for both MSIs. If the VirtIO-Win ISO is not already attached, it
-downloads the pinned ISO to stable `ProgramData` storage, verifies it, mounts
-it, and installs only `vioser.inf`. Set
+The guest drivers are already installed and verified. **Do not run this block
+on the current Windows installation.** If a future recovery is separately
+needed, run it in elevated PowerShell **inside Windows**. It verifies pinned
+hashes and requires valid Authenticode signatures before installing signed
+QXL and SPICE-agent MSIs, plus only the signed W11 `vioser.inf` from the
+VirtIO-Win ISO. It never installs VirtIO storage drivers. Set
 `$RestoreStornvmeOverride = $true` only to restore the saved pre-change DWORD
-instead; that branch does not install guest tools.
+instead; that branch does not install guest tools or alter other registry keys.
 
 ```powershell
 $ErrorActionPreference = 'Stop'
@@ -203,12 +218,14 @@ if ($RestoreStornvmeOverride) {
   }
   $mountName = 'HKLM\FornaxStornvmeRollback'
   & reg.exe load $mountName $RegistryBackup
-  if ($LASTEXITCODE -ne 0) { throw 'Could not load the saved SYSTEM hive; no rollback was made.' }
+  if ($LASTEXITCODE -ne 0) { throw 'Could not load the saved stornvme service-key hive; no rollback was made.' }
   try {
     $hive = 'Registry::HKEY_LOCAL_MACHINE\FornaxStornvmeRollback'
-    $currentSet = (Get-ItemProperty -LiteralPath "$hive\Select" -Name Current).Current
-    $controlSet = 'ControlSet{0:D3}' -f $currentSet
-    $savedKey = "$hive\$controlSet\Services\stornvme\StartOverride"
+    $savedStart = (Get-ItemProperty -LiteralPath $hive -Name Start).Start
+    if ([int]$savedStart -ne 0) {
+      throw "Saved stornvme Start value is not the expected DWORD 0; found $savedStart"
+    }
+    $savedKey = "$hive\StartOverride"
     $savedValue = (Get-ItemProperty -LiteralPath $savedKey -Name '2').'2'
     if ([int]$savedValue -ne 3) {
       throw "Saved StartOverride value is not the expected DWORD 3; found $savedValue"
@@ -339,13 +356,14 @@ else {
 }
 ```
 
-The guest-tools branch stages only vioserial, QXL DOD, and SPICE vdagent; it
-does not install `viostor`, `vioscsi`, NetKVM, balloon, or the all-in-one guest
-tools bundle. Windows validates the vioserial catalog during `pnputil`; stop if
-it rejects the signature. The rollback branch restores only the backed-up
-`stornvme\StartOverride` DWORD. It does not revert other Windows registry
-changes. The `.hiv` is expected to be a `reg save HKLM\SYSTEM` backup; if its
-format differs, stop rather than restoring the whole SYSTEM hive.
+If recovery is needed, the guest-tools branch stages only vioserial, QXL DOD,
+and SPICE vdagent; it does not install `viostor`, `vioscsi`, NetKVM, balloon,
+or the all-in-one guest-tools bundle. Windows validates the vioserial catalog
+during `pnputil`; stop if it rejects the signature. The rollback branch
+restores only the backed-up `stornvme\StartOverride` DWORD. It does not revert
+other Windows registry changes. The `.hiv` is the saved `stornvme` service-key
+hive; if it does not contain the expected `Start` and `StartOverride` values,
+stop rather than attempting a whole-SYSTEM-hive restore.
 
 ## Switching Between Native And VM Windows
 

@@ -497,8 +497,23 @@ case "$mode" in
       notify_info "Windows console already open" "$vm_name already has a virt-viewer window."
       exit 0
     fi
-    exec virt-viewer --connect "$connection" --domain-name \
-      --auto-resize always --reconnect "$vm_name"
+    viewer_args=(--connect "$connection" --domain-name)
+    case "${WINDOWS_VM_VIEWER_FULLSCREEN:-no}" in
+      yes) viewer_args+=(--full-screen) ;;
+      no) ;;
+      *) die "invalid WINDOWS_VM_VIEWER_FULLSCREEN in $config_file (use yes or no)" ;;
+    esac
+    viewer_args+=(--auto-resize always --reconnect)
+    case "${WINDOWS_VM_VIEWER_XWAYLAND:-no}" in
+      yes)
+        exec env GDK_BACKEND=x11 GDK_SCALE=1 GDK_DPI_SCALE=1 \
+          virt-viewer "${viewer_args[@]}" "$vm_name"
+        ;;
+      no)
+        exec virt-viewer "${viewer_args[@]}" "$vm_name"
+        ;;
+      *) die "invalid WINDOWS_VM_VIEWER_XWAYLAND in $config_file (use yes or no)" ;;
+    esac
     ;;
   rdp)
     start_vm
