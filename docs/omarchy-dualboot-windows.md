@@ -219,6 +219,35 @@ device renames. Cross-boot hygiene (Fast Startup off, no hibernation, never
 share the disk between native boot and a running VM) is covered in the FORNAX
 VM notes linked above.
 
+The native Windows installation and FORNAX's `guinds` VM use the **same
+physical SSD**. They are mutually exclusive; a boot menu entry does not
+coordinate disk ownership with libvirt.
+
+### Safe FORNAX VM / Native Switching
+
+Before native Windows → VM:
+
+1. In native Windows, use **Shut down** (not Sleep or Hibernate). Fast Startup
+   is disabled, and `powercfg /h off` has been run.
+2. Boot Omarchy and confirm no Windows partition is mounted:
+   `lsblk -o PATH,TYPE,FSTYPE,MOUNTPOINTS`.
+3. Run `omarchy-windows-vm preflight`. Continue only if it passes, then open
+   **Windows VM** from the application launcher.
+
+Before VM → native Windows:
+
+1. Shut down Windows from inside the guest. Do not close the viewer as a
+   substitute for shutting down.
+2. Wait for `virsh -c qemu:///system domstate guinds` to report `shut off`.
+   Never use `virsh destroy` as a normal shutdown.
+3. Run `omarchy-windows-vm preflight`, then confirm
+   `lsblk -o PATH,TYPE,FSTYPE,MOUNTPOINTS` shows no Windows partition mounted.
+   Reboot and choose Windows Boot Manager from the firmware one-time boot menu.
+
+Never start native Windows while `guinds` is running, and never start `guinds`
+while native Windows or any of its partitions is active on Linux. The launcher
+does not unmount filesystems, stop processes, or force-stop the guest for you.
+
 ## Why This Never Runs Automatically
 
 Bootloader edits are the one place where a bad automatic change can make a

@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
 Name=Windows VM
-Comment=Start and connect to the default Windows VM
-Exec=xdg-terminal-exec -e omarchy-windows-vm rdp
+Comment=Start and connect to the configured Windows VM
+Exec=omarchy-windows-vm launch
 Terminal=false
-Categories=System;Emulator;Network;
+Categories=System;
 Keywords=windows;vm;rdp;remmina;freerdp;libvirt;

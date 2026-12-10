@@ -5,6 +5,9 @@ connection="qemu:///system"
 mode="start"
 vm_name="windows"
 config_file="${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/windows-vm.conf"
+configured_vm_name="$vm_name"
+start_lock_fd=""
+viewer_lock_fd=""
 
 usage() {
   cat <<'EOF'
@@ -13,19 +16,35 @@ Usage: omarchy-windows-vm [mode] [vm-name]
 Modes:
   start     Start the VM and print its IP (default)
   rdp       Start the VM and connect over RDP when possible
-  console   Start the VM and open virt-viewer
+  console   Start the VM and open its virt-viewer console
+  launch    Use the profile's configured menu launch mode (default: rdp)
   ip        Print the VM IP from libvirt DHCP leases
+  preflight Check FORNAX raw-disk safety without starting the VM
 
 Examples:
   omarchy-windows-vm
   omarchy-windows-vm rdp
-  omarchy-windows-vm console work-windows
+  omarchy-windows-vm console
+  omarchy-windows-vm preflight
 EOF
 }
 
 info() { printf '==> %s\n' "$*"; }
 warn() { printf 'warn %s\n' "$*" >&2; }
-die() { printf 'err %s\n' "$*" >&2; exit 1; }
+notify_failure() {
+  command -v notify-send >/dev/null 2>&1 || return 0
+  notify-send --app-name="Windows VM" --urgency=critical \
+    "Windows VM action failed" "$*" >/dev/null 2>&1 || true
+}
+notify_info() {
+  command -v notify-send >/dev/null 2>&1 || return 0
+  notify-send --app-name="Windows VM" "$1" "$2" >/dev/null 2>&1 || true
+}
+die() {
+  printf 'err %s\n' "$*" >&2
+  notify_failure "$*"
+  exit 1
+}
 
 require_cmd() {
   command -v "$1" >/dev/null 2>&1 || die "missing command: $1"
@@ -36,10 +55,11 @@ if [[ -f "$config_file" ]]; then
   source "$config_file"
   vm_name="${WINDOWS_VM_NAME:-$vm_name}"
 fi
+configured_vm_name="$vm_name"
 
 if [[ $# -gt 0 ]]; then
   case "$1" in
-    start|rdp|console|ip) mode="$1"; shift ;;
+    start|rdp|console|launch|ip|preflight) mode="$1"; shift ;;
     -h|--help) usage; exit 0 ;;
   esac
 fi
@@ -50,6 +70,12 @@ fi
 
 rdp_client="${WINDOWS_VM_RDP_CLIENT:-remmina}"
 rdp_user="${WINDOWS_VM_RDP_USER:-}"
+if [[ "$mode" == "launch" ]]; then
+  case "${WINDOWS_VM_LAUNCH_MODE:-rdp}" in
+    rdp|console) mode="${WINDOWS_VM_LAUNCH_MODE:-rdp}" ;;
+    *) die "invalid WINDOWS_VM_LAUNCH_MODE in $config_file (use rdp or console)" ;;
+  esac
+fi
 
 require_cmd virsh
 
@@ -61,16 +87,350 @@ vm_ip() {
   virsh -c "$connection" domifaddr "$vm_name" --source lease 2>/dev/null | awk '$4 ~ /^[0-9]/ { sub("/.*", "", $4); print $4; exit }'
 }
 
+is_guarded_raw_disk_vm() {
+  [[ "$vm_name" == "$configured_vm_name" ]] || return 1
+  [[ -n "${WINDOWS_VM_DISK_BY_ID:-}${WINDOWS_VM_DISK_SERIAL:-}${WINDOWS_VM_EFI_PARTUUID:-}" ]]
+}
+
+preflight_raw_disk() {
+  local disk_path="${WINDOWS_VM_DISK_BY_ID:-}"
+  local expected_serial="${WINDOWS_VM_DISK_SERIAL:-}"
+  local expected_partuuid="${WINDOWS_VM_EFI_PARTUUID:-}"
+  local expected_uuid="${WINDOWS_VM_EXPECTED_UUID:-}"
+  local expected_mac="${WINDOWS_VM_EXPECTED_MAC:-}"
+  local expected_loader="${WINDOWS_VM_EXPECTED_LOADER:-}"
+  local expected_nvram="${WINDOWS_VM_EXPECTED_NVRAM:-}"
+  local expected_memory="${WINDOWS_VM_EXPECTED_MEMORY_KIB:-}"
+  local expected_vcpus="${WINDOWS_VM_EXPECTED_VCPUS:-}"
+  local expected_cpu="${WINDOWS_VM_EXPECTED_CPU_MODE:-}"
+  local expected_bus="${WINDOWS_VM_EXPECTED_DISK_BUS:-}"
+  local expected_nic="${WINDOWS_VM_EXPECTED_NIC_MODEL:-}"
+  local expected_tpm="${WINDOWS_VM_EXPECTED_TPM_MODEL:-}"
+  local disk disk_type disk_serial disk_ro efi_path efi_device efi_type
+  local efi_partuuid efi_parent mounts readonly_devices device fuser_status
+  local target_sources running_domains running_domain domain_sources source disk_devices
+  local domain_xml domain_info config_error autostart managed_save
+  local target_has_disk=0 resolved_source
+
+  [[ "$vm_name" == "$configured_vm_name" ]] ||
+    die "raw-disk safety is configured only for $configured_vm_name"
+  [[ "$disk_path" == /dev/disk/by-id/* ]] ||
+    die "raw-disk safety requires a stable /dev/disk/by-id path"
+  [[ "$expected_serial" =~ ^[[:alnum:]]+$ ]] ||
+    die "raw-disk serial is missing or invalid in $config_file"
+  [[ "$expected_partuuid" =~ ^[[:xdigit:]]{8}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{12}$ ]] ||
+    die "EFI PARTUUID is missing or invalid in $config_file"
+  [[ -n "$expected_uuid" && -n "$expected_mac" && -n "$expected_loader" && -n "$expected_nvram" \
+    && -n "$expected_memory" && -n "$expected_vcpus" && -n "$expected_cpu" \
+    && -n "$expected_bus" && -n "$expected_nic" && -n "$expected_tpm" ]] ||
+    die "the expected guinds hardware identity is incomplete in $config_file"
+
+  for command_name in lsblk blkid fuser; do
+    require_cmd "$command_name"
+  done
+  require_cmd python3
+
+  domain_xml="$(virsh -c "$connection" dumpxml --inactive "$vm_name" 2>&1)" ||
+    die "could not inspect the persistent $vm_name definition"
+  if ! config_error="$(python3 - "$domain_xml" "$disk_path" "$expected_uuid" "$expected_mac" \
+      "$expected_loader" "$expected_nvram" "$expected_memory" "$expected_vcpus" "$expected_cpu" \
+      "$expected_bus" "$expected_nic" "$expected_tpm" 2>&1 <<'PY'
+import sys
+import os
+import xml.etree.ElementTree as ET
+
+xml_text, disk_path, expected_uuid, expected_mac, expected_loader, expected_nvram, expected_memory, \
+    expected_vcpus, expected_cpu, expected_bus, expected_nic, expected_tpm = sys.argv[1:]
+root = ET.fromstring(xml_text)
+mismatches = []
+
+def require(condition, reason):
+    if not condition:
+        mismatches.append(reason)
+
+require(root.findtext("uuid") == expected_uuid, "domain UUID")
+def memory_bytes(element):
+    if element is None or not element.text:
+        return None
+    factors = {
+        "b": 1, "bytes": 1,
+        "kb": 1000, "kib": 1024,
+        "mb": 1000**2, "mib": 1024**2,
+        "gb": 1000**3, "gib": 1024**3,
+    }
+    unit = (element.get("unit") or "KiB").lower()
+    return int(element.text) * factors.get(unit, -1)
+
+expected_memory_bytes = int(expected_memory) * 1024
+require(memory_bytes(root.find("memory")) == expected_memory_bytes, "16 GiB memory")
+require(memory_bytes(root.find("currentMemory")) == expected_memory_bytes, "current memory")
+require((root.findtext("vcpu") or "").strip() == expected_vcpus, "vCPU count")
+machine = root.find("./os/type")
+require(machine is not None and machine.get("machine", "").startswith("pc-q35"),
+        "Q35 machine type")
+cpu = root.find("cpu")
+require(cpu is not None and cpu.get("mode") == expected_cpu, "host-passthrough CPU")
+topology = cpu.find("topology") if cpu is not None else None
+require(topology is not None and topology.get("sockets") == "1"
+        and topology.get("cores") == "8" and topology.get("threads") == "1",
+        "1 socket × 8 cores × 1 thread topology")
+vmx_disabled = cpu is not None and any(
+    feature.get("name") == "vmx" and feature.get("policy") == "disable"
+    for feature in cpu.findall("feature"))
+require(vmx_disabled, "guest VMX must remain disabled")
+
+raw_disk = None
+for disk in root.findall("./devices/disk"):
+    source = disk.find("source")
+    if source is not None and source.get("dev") == disk_path:
+        raw_disk = disk
+        break
+require(raw_disk is not None and raw_disk.get("type") == "block", "direct physical block disk")
+if raw_disk is not None:
+    driver = raw_disk.find("driver")
+    target = raw_disk.find("target")
+    require(driver is not None and driver.get("type") == "raw", "raw disk format")
+    require(target is not None and target.get("bus") == expected_bus, "emulated NVMe disk bus")
+    require(raw_disk.find("backingStore") is None, "no backing image or overlay")
+hard_disks = [disk for disk in root.findall("./devices/disk") if disk.get("device") == "disk"]
+require(len(hard_disks) == 1 and hard_disks[0] is raw_disk,
+        "no additional virtual disk image or second hard disk")
+for cdrom in root.findall("./devices/disk[@device='cdrom']"):
+    source = cdrom.find("source")
+    source_file = source.get("file") if source is not None else None
+    if source_file:
+        require("/downloads/" not in source_file.replace("\\", "/").lower(),
+                "no temporary Downloads path in persistent CD-ROM media")
+        require(os.path.isfile(source_file), "configured CD-ROM media exists")
+
+nvram = root.find("./os/nvram")
+loader = root.find("./os/loader")
+require(loader is not None and loader.text == expected_loader, "existing OVMF code path")
+require(nvram is not None and nvram.text == expected_nvram, "existing NVRAM path")
+secure_boot = root.find("./os/firmware/feature[@name='secure-boot']")
+require(secure_boot is not None and secure_boot.get("enabled") == "yes", "Secure Boot stays enabled")
+
+graphics = root.find("./devices/graphics[@type='spice']")
+all_graphics = root.findall("./devices/graphics")
+require(len(all_graphics) == 1 and graphics is not None, "one SPICE graphics device only")
+require(graphics is not None and any(
+    listen.get("type") == "address" and listen.get("address") == "127.0.0.1"
+    for listen in graphics.findall("listen")), "localhost-only SPICE")
+video = root.find("./devices/video/model")
+require(video is not None and video.get("type") == "qxl", "QXL video")
+require(len(root.findall("./devices/video")) == 1, "one video device only")
+serial_controller = root.find("./devices/controller[@type='virtio-serial']")
+require(serial_controller is not None, "virtio-serial controller for SPICE agent")
+spice_channel = root.find("./devices/channel[@type='spicevmc']/target[@name='com.redhat.spice.0']")
+require(spice_channel is not None, "SPICE agent channel")
+interfaces = root.findall("./devices/interface")
+require(len(interfaces) == 1, "existing single network interface")
+matching_interface = next((interface for interface in interfaces
+                           if interface.find("mac") is not None
+                           and interface.find("mac").get("address", "").lower()
+                           == expected_mac.lower()), None)
+require(matching_interface is not None, "existing network MAC")
+if matching_interface is not None:
+    interface_source = matching_interface.find("source")
+    require(interface_source is not None and interface_source.get("network") == "default",
+            "existing libvirt default network")
+    interface_model = matching_interface.find("model")
+    require(interface_model is not None and interface_model.get("type") == expected_nic,
+            "existing RTL8139 NIC model")
+tpm = root.find("./devices/tpm")
+require(len(root.findall("./devices/tpm")) == 1, "existing single TPM")
+backend = tpm.find("backend") if tpm is not None else None
+require(tpm is not None and tpm.get("model") == expected_tpm and backend is not None
+        and backend.get("type") == "emulator" and backend.get("version") == "2.0",
+        "existing TPM 2.0 (tpm-tis)")
+if mismatches:
+    print("configuration mismatch: " + "; ".join(mismatches), file=sys.stderr)
+    raise SystemExit(1)
+PY
+  )"; then
+    die "persistent $vm_name hardware mismatch (${config_error//$'\n'/ }); refusing startup"
+  fi
+
+  domain_info="$(virsh -c "$connection" dominfo "$vm_name" 2>&1)" ||
+    die "could not inspect $vm_name state"
+  autostart="$(awk -F': *' '$1 == "Autostart" { print tolower($2) }' <<<"$domain_info")"
+  managed_save="$(awk -F': *' '$1 == "Managed save" { print tolower($2) }' <<<"$domain_info")"
+  [[ "$autostart" == disable || "$autostart" == no ]] ||
+    die "$vm_name autostart must remain disabled"
+  [[ "$managed_save" == no || "$managed_save" == disable ]] ||
+    die "$vm_name has a managed-save image; refusing raw-disk startup"
+
+  [[ -b "$disk_path" ]] || die "Windows SSD is missing or is not a block device: $disk_path"
+  disk="$(readlink -f -- "$disk_path")"
+  [[ -b "$disk" ]] || die "Windows SSD path does not resolve to a block device: $disk_path"
+  disk_type="$(lsblk -dn -o TYPE "$disk" 2>/dev/null)" ||
+    die "could not identify Windows SSD type: $disk"
+  [[ "$disk_type" == disk ]] || die "configured Windows device is not a whole disk: $disk"
+
+  disk_serial="$(lsblk -dn -o SERIAL "$disk" 2>/dev/null)" ||
+    die "could not read Windows SSD serial: $disk"
+  [[ "$disk_serial" == "$expected_serial" ]] ||
+    die "Windows SSD identity mismatch (expected serial $expected_serial, found ${disk_serial:-unknown})"
+
+  efi_path="/dev/disk/by-partuuid/$expected_partuuid"
+  [[ -b "$efi_path" ]] || die "expected Windows EFI partition is missing: $efi_path"
+  efi_device="$(readlink -f -- "$efi_path")"
+  efi_type="$(lsblk -dn -o TYPE "$efi_device" 2>/dev/null)" ||
+    die "could not identify EFI partition: $efi_device"
+  [[ "$efi_type" == part ]] || die "expected EFI PARTUUID does not resolve to a partition: $efi_device"
+  efi_partuuid="$(blkid -s PARTUUID -o value "$efi_device" 2>/dev/null)" ||
+    die "could not verify EFI PARTUUID on $efi_device"
+  [[ "${efi_partuuid,,}" == "${expected_partuuid,,}" ]] ||
+    die "EFI PARTUUID mismatch (expected $expected_partuuid, found ${efi_partuuid:-unknown})"
+  efi_parent="$(lsblk -dn -o PKNAME "$efi_device" 2>/dev/null)" ||
+    die "could not identify the parent disk of $efi_device"
+  [[ "$efi_parent" == "$(basename "$disk")" ]] ||
+    die "expected EFI partition is not on the configured Windows SSD"
+
+  disk_ro="$(cat "/sys/class/block/$(basename "$disk")/ro" 2>/dev/null)" ||
+    die "could not inspect Windows SSD read-only state"
+  [[ "$disk_ro" == 0 ]] || die "Windows SSD is read-only; refusing to start $vm_name"
+
+  mounts="$(lsblk -nrpo PATH,MOUNTPOINTS "$disk" | awk 'NF > 1 { print $1 }')"
+  [[ -z "$mounts" ]] ||
+    die "Windows SSD has mounted filesystems; refusing to start (mounted devices: ${mounts//$'\n'/, })"
+  readonly_devices="$(lsblk -nrpo PATH,RO "$disk" | awk '$2 != 0 { print $1 }')"
+  [[ -z "$readonly_devices" ]] ||
+    die "Windows SSD partitions are read-only; refusing to start (${readonly_devices//$'\n'/, })"
+
+  target_sources="$(virsh -c "$connection" domblklist "$vm_name" --details 2>&1)" ||
+    die "could not inspect $vm_name block devices"
+  while IFS= read -r source; do
+    [[ -n "$source" && -e "$source" ]] || continue
+    resolved_source="$(readlink -f -- "$source")"
+    if [[ "$resolved_source" == "$disk" ]]; then
+      target_has_disk=1
+      break
+    fi
+  done < <(awk '$1 == "block" { print $4 }' <<<"$target_sources")
+  [[ "$target_has_disk" == 1 ]] ||
+    die "$vm_name is not configured for direct access to the expected physical Windows SSD"
+
+  running_domains="$(virsh -c "$connection" list --state-running --name 2>&1)" ||
+    die "could not inspect running libvirt domains"
+  while IFS= read -r running_domain; do
+    [[ -n "$running_domain" ]] || continue
+    domain_sources="$(virsh -c "$connection" domblklist "$running_domain" --details 2>&1)" ||
+      die "could not inspect running domain $running_domain"
+    while IFS= read -r source; do
+      [[ -n "$source" && -e "$source" ]] || continue
+      resolved_source="$(readlink -f -- "$source")"
+      [[ "$resolved_source" != "$disk" ]] ||
+        die "Windows SSD is already attached to running domain $running_domain"
+    done < <(awk '$1 == "block" { print $4 }' <<<"$domain_sources")
+  done <<<"$running_domains"
+
+  disk_devices="$(lsblk -nrpo PATH "$disk" 2>/dev/null)" ||
+    die "could not enumerate Windows SSD partitions"
+  [[ -n "$disk_devices" ]] || die "Windows SSD has no visible block devices"
+  while IFS= read -r device; do
+    [[ -b "$device" ]] || die "could not inspect Windows disk device: $device"
+    if fuser -s "$device" >/dev/null 2>&1; then
+      die "Windows disk device is in use by another process: $device"
+    else
+      fuser_status=$?
+      [[ "$fuser_status" == 1 ]] ||
+        die "could not safely inspect Windows disk users (fuser status $fuser_status): $device"
+    fi
+  done <<<"$disk_devices"
+
+  info "Raw-disk preflight passed: $disk (serial $disk_serial; EFI PARTUUID $efi_partuuid)"
+}
+
+acquire_start_lock() {
+  local lock_root="${XDG_RUNTIME_DIR:-$HOME/.cache/dotfiles/run}"
+  local safe_name
+  require_cmd flock
+  mkdir -p "$lock_root" || die "could not create VM lock directory: $lock_root"
+  [[ -d "$lock_root" && -O "$lock_root" ]] ||
+    die "VM lock directory is not owned by the current user: $lock_root"
+  safe_name="$(printf '%s' "$vm_name" | tr -c '[:alnum:]_.-' '_')"
+  exec {start_lock_fd}>"$lock_root/omarchy-windows-vm-$safe_name.start.lock" ||
+    die "could not create VM startup lock in $lock_root"
+  if ! flock -n "$start_lock_fd"; then
+    release_start_lock
+    return 1
+  fi
+}
+
+acquire_viewer_lock() {
+  local lock_root="${XDG_RUNTIME_DIR:-$HOME/.cache/dotfiles/run}"
+  local safe_name
+  require_cmd flock
+  mkdir -p "$lock_root" || die "could not create VM lock directory: $lock_root"
+  [[ -d "$lock_root" && -O "$lock_root" ]] ||
+    die "VM lock directory is not owned by the current user: $lock_root"
+  safe_name="$(printf '%s' "$vm_name" | tr -c '[:alnum:]_.-' '_')"
+  exec {viewer_lock_fd}>"$lock_root/omarchy-windows-vm-$safe_name.viewer.lock" ||
+    die "could not create VM viewer lock in $lock_root"
+  if ! flock -n "$viewer_lock_fd"; then
+    release_viewer_lock
+    return 1
+  fi
+}
+
+release_start_lock() {
+  if [[ -n "$start_lock_fd" ]]; then
+    exec {start_lock_fd}>&-
+    start_lock_fd=""
+  fi
+}
+
+release_viewer_lock() {
+  if [[ -n "$viewer_lock_fd" ]]; then
+    exec {viewer_lock_fd}>&-
+    viewer_lock_fd=""
+  fi
+}
+
 start_vm() {
-  local state
+  local state start_error
+  acquire_start_lock || die "another launcher is already starting $vm_name"
   state="$(vm_state)"
   [[ -n "$state" ]] || die "VM not found: $vm_name"
   if [[ "$state" == "shut off" ]]; then
+    if is_guarded_raw_disk_vm; then
+      preflight_raw_disk
+    fi
     info "Starting $vm_name"
-    virsh -c "$connection" start "$vm_name" >/dev/null
+    if ! start_error="$(virsh -c "$connection" start "$vm_name" 2>&1)"; then
+      die "could not start $vm_name: ${start_error//$'\n'/ }"
+    fi
   else
     info "$vm_name state: $state"
   fi
+  release_start_lock
+}
+
+viewer_is_open() {
+  python3 - "$connection" "$vm_name" <<'PY'
+import glob
+import os
+import sys
+
+connection, domain = sys.argv[1:]
+for path in glob.glob("/proc/[0-9]*/cmdline"):
+    try:
+        with open(path, "rb") as cmdline_file:
+            args = [arg.decode(errors="replace") for arg in cmdline_file.read().split(b"\0") if arg]
+        with open(os.path.join(os.path.dirname(path), "comm"), encoding="utf-8") as comm_file:
+            process_name = comm_file.read().strip()
+    except (OSError, PermissionError):
+        continue
+    if process_name != "virt-viewer" or domain not in args:
+        continue
+    for index, arg in enumerate(args):
+        if arg in ("-c", "--connect") and index + 1 < len(args) and args[index + 1] == connection:
+            raise SystemExit(0)
+        if arg == f"--connect={connection}":
+            raise SystemExit(0)
+raise SystemExit(1)
+PY
 }
 
 wait_for_ip() {
@@ -97,6 +457,11 @@ EOF
 }
 
 case "$mode" in
+  preflight)
+    is_guarded_raw_disk_vm ||
+      die "no raw-disk safety identity is configured for $vm_name"
+    preflight_raw_disk
+    ;;
   ip)
     ip="$(vm_ip)"
     [[ -n "$ip" ]] || { print_ip_help; exit 1; }
@@ -113,13 +478,33 @@ case "$mode" in
   console)
     start_vm
     require_cmd virt-viewer
-    virt-viewer -c "$connection" "$vm_name"
+    require_cmd python3
+    if viewer_is_open; then
+      notify_info "Windows console already open" "$vm_name already has a virt-viewer window."
+      info "$vm_name console is already open"
+      exit 0
+    fi
+    if ! acquire_viewer_lock; then
+      if viewer_is_open; then
+        notify_info "Windows console already open" "$vm_name already has a virt-viewer window."
+      else
+        notify_info "Windows console is opening" "A virt-viewer window for $vm_name is starting."
+      fi
+      exit 0
+    fi
+    if viewer_is_open; then
+      release_viewer_lock
+      notify_info "Windows console already open" "$vm_name already has a virt-viewer window."
+      exit 0
+    fi
+    exec virt-viewer --connect "$connection" --domain-name \
+      --auto-resize always --reconnect "$vm_name"
     ;;
   rdp)
     start_vm
     if ! ip="$(wait_for_ip)"; then
       print_ip_help
-      exit 1
+      die "no DHCP address found for $vm_name"
     fi
     info "$vm_name IP: $ip"
     case "$rdp_client" in

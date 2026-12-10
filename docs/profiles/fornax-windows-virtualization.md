@@ -3,16 +3,19 @@
 Global Omarchy Windows VM creation, RDP, virt-manager, and libvirt setup are
 documented in [`../omarchy-virtualization.md`](../omarchy-virtualization.md).
 
-FORNAX has an existing Windows install on a separate internal NVMe disk. If that
-install is used from a VM, choose raw disk mode manually in
-`omarchy-windows-vm-create`. Raw disk mode is never automatic.
+FORNAX has an existing Windows install on a separate internal NVMe disk.
+`guinds` is a manually defined raw-disk VM; do not recreate it with
+`omarchy-windows-vm-create`, whose generic raw-disk path uses SATA. Raw disk
+mode in the generic wizard is never automatic.
 
 The shared `omarchy-windows-vm` launcher defaults to a domain named `windows`.
-FORNAX's existing domain is named `guinds`; the profile setting in
-`stow/profile-fornax-omarchy/dotfiles/.config/dotfiles/windows-vm.conf` makes
-the launcher target the existing VM by default. Use
-`omarchy-windows-vm console` to open its console, or `virsh -c qemu:///system
-list --all` to check its libvirt name and state.
+FORNAX's profile targets `guinds`. The **Windows VM** application-menu entry
+starts a stopped VM and opens a standalone `virt-viewer` console; if it is
+already running, it opens the console without creating a duplicate viewer.
+Startup errors are reported through desktop notifications. It uses a
+fail-closed raw-disk preflight; run `omarchy-windows-vm preflight` to check
+without starting it. The guard applies to this launcher, not direct manual
+starts through `virsh` or virt-manager.
 
 Before using the FORNAX Windows disk in a VM:
 
@@ -20,9 +23,362 @@ Before using the FORNAX Windows disk in a VM:
 - Do not hibernate Windows.
 - Fully shut down Windows before booting the same install in a VM.
 - Do not mount the Windows NTFS partition read/write in Linux while the VM uses the disk.
-- Use the wizard's whole-disk `/dev/disk/by-id/...` option, not the `Windows-SSD`
-  partition and not `/dev/nvme0n1`.
+- Use the configured whole-disk `/dev/disk/by-id/...` path, not a partition or
+  an unstable `/dev/nvme0n1` name.
+- Do not boot native Windows while the VM is running, and do not start the VM
+  while native Windows or any Windows partition is active.
 - Back up important data.
+
+## Root Cause And Known-Working Guest Configuration
+
+The boot investigation found `INACCESSIBLE_BOOT_DEVICE (0x7B)` after guest VMX
+was disabled. In native Windows, the `stornvme` service had `Start=0`, but
+`HKLM\SYSTEM\CurrentControlSet\Services\stornvme\StartOverride` contained
+DWORD `2=3`. Removing that override in the protected experiment allowed
+Windows to boot; the same preparation was then applied to native Windows.
+Windows hibernation was disabled with `powercfg /h off`.
+
+The verified permanent definition uses:
+
+- Direct raw access to the physical SSD, emulated NVMe storage (not SATA, a
+  qcow2 image, or an experimental overlay).
+- Host-passthrough CPU, with guest VMX disabled; 8 vCPUs as 1 socket × 8 cores
+  × 1 thread; 16 GiB RAM; Q35.
+- Existing OVMF Secure Boot, NVRAM, UUID, TPM 2.0 `tpm-tis`, and network MAC.
+- SPICE bound only to `127.0.0.1`, QXL video, and the existing RTL8139 NIC.
+- No VM autostart and no managed-save image.
+
+The successful setup was a combination. SATA, NVMe alone, and disabling
+`vmx-mbec` alone did not fix the earlier boot issue; do not document any one
+of these as an independently proven fix.
+
+**Persistent-definition status, verified 2026-12-10:** the verified
+`raw-working.xml` is now the permanent `guinds` definition. A read-only
+inspection confirmed the UUID, direct raw disk path and NVMe bus, host-
+passthrough CPU with VMX disabled, 16 GiB RAM, OVMF Secure Boot and existing
+NVRAM path, TPM 2.0 `tpm-tis` emulator, NIC MAC/model/network, QXL, and
+localhost-only SPICE. The domain is shut off, autostart is disabled, no
+managed-save image exists, and `omarchy-windows-vm preflight` passes against
+the physical disk serial and EFI PARTUUID. At inspection the domain was shut
+off; the subsequent launcher smoke test started it without changing the XML.
+No further XML definition is pending. Do not redefine the domain, alter its
+devices, recreate the TPM, or replace NVRAM as part of display setup.
+
+For any separately approved future XML change, first shut Windows down, save
+the current XML outside Git with mode 600, inspect the proposed change, and
+preserve UUID, disk, NVRAM, TPM, CPU, and network identity. Do not use an old
+overlay or use `virsh destroy` as a routine shutdown.
+
+### Native Windows Registry Preparation And Rollback
+
+The native preparation already applied was to remove
+`HKLM\SYSTEM\CurrentControlSet\Services\stornvme\StartOverride`; the saved
+pre-change SYSTEM hive is `C:\fornax-stornvme-before.hiv`. Keep that backup
+outside Git. To inspect the current state in an elevated PowerShell:
+
+```powershell
+Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Services\stornvme' |
+  Select-Object Start
+Test-Path 'HKLM:\SYSTEM\CurrentControlSet\Services\stornvme\StartOverride'
+```
+
+For rollback, mount the saved hive read-only by convention, locate its active
+control set, and restore only the original `StartOverride` DWORD `2=3` (do not
+replace the live SYSTEM hive). The Windows block below has an opt-in rollback
+branch that does exactly that; leave its switch `$false` for normal setup.
+If the saved file will not load or does not contain that value, stop and do
+not improvise a whole-hive restore.
+
+## Windows Display And SPICE Integration
+
+The reported guest currently has Microsoft Basic Display Adapter
+`10.0.26100.1` at `1280x800`, with no SPICE agent or QEMU guest services.
+The persistent XML has QXL, a `virtio-serial` controller, a SPICE agent channel,
+and localhost-only SPICE. The guest-side plan is the official
+[standalone QXL-WDDM-DOD MSI](https://www.spice-space.org/download/windows/qxl-wddm-dod/qxl-wddm-dod-0.21/QxlWddmDod_0.21.0.0_x64.msi)
+and the signed
+[SPICE vdagent MSI](https://github.com/nefarius/vd_agent/releases/download/v0.13.0/spice-vdagent-x64-0.13.0.msi).
+The official vdagent 0.10 MSI is unsigned and is not used. Instead use the
+signed MSI from the community-maintained
+[Nefarius SPICE agent fork](https://github.com/nefarius/vd_agent), which
+continues the abandoned Windows agent and documents signed releases and
+Windows 11 SPICE-guest testing. This is not Red Hat/SPICE-vendor support; the
+PowerShell block requires Windows Authenticode status `Valid` for both MSI
+packages. The standalone installers avoid the bundled SPICE tools package,
+which stages storage and other unrelated VirtIO drivers.
+
+The x64 QXL, signed agent, and VirtIO-Win files were saved outside Git at:
+
+```text
+~/VirtualMachines/guinds/guest-tools/QxlWddmDod_0.21.0.0_x64.msi
+~/VirtualMachines/guinds/guest-tools/spice-vdagent-x64-0.13.0.msi
+~/VirtualMachines/guinds/guest-tools/virtio-win-0.1.302.iso
+```
+
+Their SHA-256 hashes are:
+
+```text
+cdc3031a30bbab2c22d0ee211a1ede49cd809ff3b208f7fdd07f5108b0b4c52b  QxlWddmDod_0.21.0.0_x64.msi
+01ece947b86b83c7f777ef9548b4bc61cfd783d0bd2ed99160cdee77686b62de  spice-vdagent-x64-0.13.0.msi
+303f7ae40dad495d6ae474fdc571df58958a4dbc5c37a522d80f9a203867949d  virtio-win-0.1.302.iso
+```
+
+The Nefarius
+[v0.13.0 release](https://github.com/nefarius/vd_agent/releases/tag/v0.13.0)
+publishes the MSI and matching `.sha256`; its release workflow verifies the
+MSI and binaries with Authenticode. The installer ships the SPICE agent
+executables only; install vioserial separately as below. The SPICE project
+does not establish Windows 11 support for its QXL driver: its
+maintainer [said Windows 11 compatibility was expected but untested](https://lists.freedesktop.org/archives/spice-devel/2022-September/052716.html),
+and the VirtIO-Win ISO has no Windows 11 QXL DOD folder. Treat QXL on this
+Windows 11 guest as an explicitly unverified trial, not a supported result.
+The inspected persistent QXL model has 64 MiB RAM, 64 MiB VRAM, and 16 MiB VGA
+memory; those sizes have not been compared with the protected working reference.
+Test the driver and available modes before considering any video-memory change.
+
+The SPICE agent requires the W11 x64 `vioserial` driver. The PowerShell block
+installs only vioserial, QXL DOD, and the signed agent. Windows' `pnputil` must
+accept the signed vioserial catalog; never enable test-signing or bypass
+signature enforcement. Reboot Windows normally if requested. The agent project
+documents dynamic resolution and clipboard with QXL. Resize the
+`virt-viewer` window, press `F11` for fullscreen, and test clipboard both ways.
+Start at `2560x1440`; try `3840x2160` only if Windows exposes it and it remains
+stable. Do not run any all-in-one VirtIO/guest-tools installer or install
+`viostor`/`vioscsi` on this raw-disk VM.
+
+The fallback candidate is the signed VirtIO GPU DOD driver (`viogpudo`) from
+the [VirtIO-Win Windows driver repository](https://github.com/virtio-win/kvm-guest-drivers-windows);
+the packaging workflow is in
+[virtio-win-pkg-scripts](https://github.com/virtio-win/virtio-win-pkg-scripts).
+The locally downloaded official `0.1.302` ISO is outside Git:
+
+```text
+~/VirtualMachines/guinds/guest-tools/virtio-win-0.1.302.iso
+```
+
+Source:
+<https://fedorapeople.org/groups/virt/virtio-win/direct-downloads/archive-virtio/virtio-win-0.1.302-1/virtio-win-0.1.302.iso>
+
+The ISO's SHA-256 is
+`303f7ae40dad495d6ae474fdc571df58958a4dbc5c37a522d80f9a203867949d`.
+
+It contains `viogpudo/w11/amd64/viogpudo.inf` and the resolution helper
+executables. Upstream packaging documents Microsoft attestation signatures for
+Windows 10+ drivers ([signing policy](https://github.com/virtio-win/virtio-win-pkg-scripts#readme)),
+but this candidate has not been installed or tested on this guest. It requires
+a deliberate QXL→VirtIO-GPU XML change while the guest is shut off; do not make
+that change until QXL has been evaluated, the XML backup is available, and a
+rollback path is prepared. Preserve the storage, network, CPU, TPM, NVRAM, and
+SPICE settings. Recent Windows 11/QEMU reports include
+[display-driver black screens](https://github.com/virtio-win/kvm-guest-drivers-windows/issues/1102),
+so this is a test candidate, not a guaranteed upgrade.
+
+### One Elevated PowerShell Block
+
+Run this block in an elevated PowerShell **inside Windows**. By default it
+checks the existing storage-driver preparation, keeps hibernation off,
+installs only the signed W11 vioserial driver plus standalone QXL DOD and SPICE
+agent packages. It verifies pinned hashes and requires a valid Authenticode
+signature for both MSIs. If the VirtIO-Win ISO is not already attached, it
+downloads the pinned ISO to stable `ProgramData` storage, verifies it, mounts
+it, and installs only `vioser.inf`. Set
+`$RestoreStornvmeOverride = $true` only to restore the saved pre-change DWORD
+instead; that branch does not install guest tools.
+
+```powershell
+$ErrorActionPreference = 'Stop'
+$RestoreStornvmeOverride = $false
+$RegistryBackup = 'C:\fornax-stornvme-before.hiv'
+
+$principal = [Security.Principal.WindowsPrincipal]::new(
+  [Security.Principal.WindowsIdentity]::GetCurrent()
+)
+if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+  throw 'Run this block from an elevated PowerShell session.'
+}
+
+if ($RestoreStornvmeOverride) {
+  if (-not (Test-Path -LiteralPath $RegistryBackup)) {
+    throw "Registry backup not found: $RegistryBackup"
+  }
+  $mountName = 'HKLM\FornaxStornvmeRollback'
+  & reg.exe load $mountName $RegistryBackup
+  if ($LASTEXITCODE -ne 0) { throw 'Could not load the saved SYSTEM hive; no rollback was made.' }
+  try {
+    $hive = 'Registry::HKEY_LOCAL_MACHINE\FornaxStornvmeRollback'
+    $currentSet = (Get-ItemProperty -LiteralPath "$hive\Select" -Name Current).Current
+    $controlSet = 'ControlSet{0:D3}' -f $currentSet
+    $savedKey = "$hive\$controlSet\Services\stornvme\StartOverride"
+    $savedValue = (Get-ItemProperty -LiteralPath $savedKey -Name '2').'2'
+    if ([int]$savedValue -ne 3) {
+      throw "Saved StartOverride value is not the expected DWORD 3; found $savedValue"
+    }
+    $liveKey = 'Registry::HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\stornvme\StartOverride'
+    New-Item -Path $liveKey -Force | Out-Null
+    New-ItemProperty -Path $liveKey -Name '2' -PropertyType DWord `
+      -Value ([int]$savedValue) -Force | Out-Null
+    'Restored stornvme StartOverride DWORD 2=3. Reboot Windows normally to test.'
+  }
+  finally {
+    [GC]::Collect()
+    & reg.exe unload $mountName
+    if ($LASTEXITCODE -ne 0) { Write-Warning 'Could not unload the temporary rollback hive.' }
+  }
+}
+else {
+  $stornvme = Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Services\stornvme'
+  if ($stornvme.Start -ne 0) { throw "Unexpected stornvme Start value: $($stornvme.Start)" }
+  if (Test-Path 'HKLM:\SYSTEM\CurrentControlSet\Services\stornvme\StartOverride') {
+    throw 'stornvme StartOverride still exists; stop and inspect the Windows preparation.'
+  }
+  powercfg.exe /h off
+  if ($LASTEXITCODE -ne 0) { throw 'Could not disable Windows hibernation.' }
+
+  $directory = Join-Path $env:ProgramData 'guinds\guest-tools'
+  New-Item -ItemType Directory -Path $directory -Force | Out-Null
+  function Get-PinnedDownload {
+    param(
+      [Parameter(Mandatory)][string]$Uri,
+      [Parameter(Mandatory)][string]$Path,
+      [Parameter(Mandatory)][string]$Sha256
+    )
+    if (Test-Path -LiteralPath $Path) {
+      $existingHash = (Get-FileHash -Algorithm SHA256 -Path $Path).Hash.ToLowerInvariant()
+      if ($existingHash -ne $Sha256) { throw "Existing file hash mismatch: $Path" }
+      return
+    }
+    $partialPath = "$Path.$([guid]::NewGuid().ToString('N')).part"
+    try {
+      Invoke-WebRequest -Uri $Uri -OutFile $partialPath -UseBasicParsing
+      $downloadHash = (Get-FileHash -Algorithm SHA256 -Path $partialPath).Hash.ToLowerInvariant()
+      if ($downloadHash -ne $Sha256) { throw "Downloaded file hash mismatch: $Uri" }
+      Move-Item -LiteralPath $partialPath -Destination $Path
+    }
+    finally {
+      if (Test-Path -LiteralPath $partialPath) {
+        Remove-Item -LiteralPath $partialPath -Force
+      }
+    }
+  }
+  $packages = @(
+    @{
+      Name = 'QxlWddmDod_0.21.0.0_x64.msi'
+      Uri = 'https://www.spice-space.org/download/windows/qxl-wddm-dod/qxl-wddm-dod-0.21/QxlWddmDod_0.21.0.0_x64.msi'
+      Sha256 = 'cdc3031a30bbab2c22d0ee211a1ede49cd809ff3b208f7fdd07f5108b0b4c52b'
+    },
+    @{
+      Name = 'spice-vdagent-x64-0.13.0.msi'
+      Uri = 'https://github.com/nefarius/vd_agent/releases/download/v0.13.0/spice-vdagent-x64-0.13.0.msi'
+      Sha256 = '01ece947b86b83c7f777ef9548b4bc61cfd783d0bd2ed99160cdee77686b62de'
+    }
+  )
+  foreach ($package in $packages) {
+    $package.Path = Join-Path $directory $package.Name
+    Get-PinnedDownload -Uri $package.Uri -Path $package.Path -Sha256 $package.Sha256
+    $actualHash = (Get-FileHash -Algorithm SHA256 -Path $package.Path).Hash.ToLowerInvariant()
+    if ($actualHash -ne $package.Sha256) {
+      throw "$($package.Name) SHA-256 mismatch: $actualHash; it was not installed."
+    }
+    $signature = Get-AuthenticodeSignature -FilePath $package.Path
+    if ($signature.Status -ne 'Valid') {
+      throw "$($package.Name) Authenticode status is $($signature.Status); it was not installed."
+    }
+    $signature.SignerCertificate | Format-List Subject, Issuer, NotAfter, Thumbprint
+  }
+
+  $isoLabel = 'virtio-win-0.1.302'
+  $virtioVolume = Get-Volume -FileSystemLabel $isoLabel -ErrorAction SilentlyContinue |
+    Select-Object -First 1
+  $virtioIso = Join-Path $directory 'virtio-win-0.1.302.iso'
+  $mountedByScript = $false
+  try {
+    if ($null -eq $virtioVolume) {
+      $isoUri = 'https://fedorapeople.org/groups/virt/virtio-win/direct-downloads/archive-virtio/virtio-win-0.1.302-1/virtio-win-0.1.302.iso'
+      $expectedIsoHash = '303f7ae40dad495d6ae474fdc571df58958a4dbc5c37a522d80f9a203867949d'
+      Get-PinnedDownload -Uri $isoUri -Path $virtioIso -Sha256 $expectedIsoHash
+      $diskImage = Mount-DiskImage -ImagePath $virtioIso -PassThru
+      $mountedByScript = $true
+      $virtioVolume = $diskImage | Get-Disk | Get-Partition | Get-Volume |
+        Where-Object { $_.FileSystemLabel -eq $isoLabel } | Select-Object -First 1
+    }
+    if ($null -eq $virtioVolume -or -not $virtioVolume.DriveLetter) {
+      throw "Could not find the mounted VirtIO-Win volume labeled $isoLabel."
+    }
+    $isoRoot = "$($virtioVolume.DriveLetter):\"
+    $vioserInf = Join-Path $isoRoot 'vioserial\w11\amd64\vioser.inf'
+    if (-not (Test-Path -LiteralPath $vioserInf)) {
+      throw "Windows 11 x64 vioserial driver not found: $vioserInf"
+    }
+    pnputil.exe /add-driver $vioserInf /install
+    if ($LASTEXITCODE -ne 0) { throw 'Windows rejected the signed vioserial driver.' }
+
+    $rebootRequired = $false
+    foreach ($package in $packages) {
+      $arguments = "/i `"$($package.Path)`" /passive /norestart"
+      $process = Start-Process -FilePath msiexec.exe -ArgumentList $arguments -Wait -PassThru
+      if ($process.ExitCode -notin 0, 3010) {
+        throw "$($package.Name) installer failed with exit code $($process.ExitCode)."
+      }
+      if ($process.ExitCode -eq 3010) { $rebootRequired = $true }
+    }
+  }
+  finally {
+    if ($mountedByScript) {
+      Dismount-DiskImage -ImagePath $virtioIso
+    }
+  }
+
+  'Display adapters:'
+  Get-PnpDevice -Class Display | Format-Table Status, FriendlyName, InstanceId -AutoSize
+  'SPICE-related services:'
+  Get-Service | Where-Object { $_.Name -match 'spice|vdservice|vdagent' } |
+    Format-Table Status, Name, DisplayName -AutoSize
+  'Installed display driver packages:'
+  pnputil.exe /enum-drivers /class Display
+  if ($rebootRequired) { 'A normal Windows reboot is required to complete installation.' }
+}
+```
+
+The guest-tools branch stages only vioserial, QXL DOD, and SPICE vdagent; it
+does not install `viostor`, `vioscsi`, NetKVM, balloon, or the all-in-one guest
+tools bundle. Windows validates the vioserial catalog during `pnputil`; stop if
+it rejects the signature. The rollback branch restores only the backed-up
+`stornvme\StartOverride` DWORD. It does not revert other Windows registry
+changes. The `.hiv` is expected to be a `reg save HKLM\SYSTEM` backup; if its
+format differs, stop rather than restoring the whole SYSTEM hive.
+
+## Switching Between Native And VM Windows
+
+The two boot paths use the same physical Windows installation; there is no
+image synchronization or disk overlay:
+
+- **Native → VM:** fully shut down Windows, boot Omarchy, confirm all Windows
+  partitions are unmounted, and run `omarchy-windows-vm preflight`. Start only
+  if it passes. The application-menu entry opens the console.
+- **VM → native:** shut down from inside Windows, wait for
+  `virsh -c qemu:///system domstate guinds` to say `shut off`, verify no QEMU
+  process is using the SSD and no Windows partitions are mounted, then reboot
+  to Windows Boot Manager. Never use managed-save, hibernate, or `virsh destroy`.
+
+The launcher never auto-unmounts partitions or stops processes. Its preflight
+checks disk serial, EFI PARTUUID, read-only state, mounts, active libvirt
+domains, device users, and the persistent VM definition; it aborts on any
+mismatch.
+
+Guest VMX is intentionally disabled for this boot configuration. This prevents
+Windows from using nested hardware virtualization and limits Hyper-V, WSL2,
+Windows Sandbox, and potentially VBS. Do not re-enable it without separately
+testing both native and VM boots.
+
+## Future Kernel / QEMU Updates
+
+After a host kernel, QEMU, libvirt, OVMF, or swtpm update, inspect the persistent
+XML and run `omarchy-windows-vm preflight` while the VM is shut off. Verify raw
+physical access, NVMe bus, VMX-off feature, Secure Boot, UUID/MAC/NVRAM/TPM,
+localhost SPICE, QXL, NIC, and NAT network. Start only after those checks pass.
+After a QEMU/libvirt change, perform and record both VM and native Windows boots
+when practical. VM→native→VM round-trip validation is **not yet recorded as
+complete**.
 
 Identify stable disk paths:
 
@@ -107,7 +463,7 @@ start: request a graceful guest shutdown with
 `virsh -c qemu:///system shutdown guinds`, wait until
 `virsh -c qemu:///system domstate guinds` reports `shut off`, then start it
 again. Verify the endpoint with `virsh -c qemu:///system domdisplay guinds`;
-open it with `virt-viewer --connect qemu:///system guinds` or virt-manager.
+open it with `omarchy-windows-vm console` after the raw-disk preflight passes.
 Do not force-stop a Windows guest merely because graceful shutdown takes time.
 
 Native Windows boot remains the preferred path for gaming. Detecting the

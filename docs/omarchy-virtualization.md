@@ -122,6 +122,12 @@ boot AHCI without extra preparation. Attaching an existing Windows boot disk as
 VirtIO can cause `INACCESSIBLE_BOOT_DEVICE` unless the VirtIO storage driver was
 installed and enabled as a boot driver inside Windows first.
 
+This generic wizard behavior is **not** the FORNAX `guinds` configuration.
+FORNAX's known-working raw-disk definition uses the physical SSD directly with
+an emulated NVMe controller and guest VMX disabled. Do not recreate `guinds`
+with this wizard or change its storage bus; follow the
+[FORNAX runbook](profiles/fornax-windows-virtualization.md) instead.
+
 Raw disk mode requires typing this exact phrase:
 
 ```text
@@ -163,9 +169,15 @@ Common VirtIO drivers:
 - balloon driver if desired.
 - QEMU guest agent for better VM status and IP detection.
 
-The VirtIO ISO is not the same as SPICE guest tools. Install SPICE guest tools
-inside Windows for better mouse integration, clipboard, dynamic resize, and
-display behavior. Do not auto-download random Windows binaries from bootstrap.
+The VirtIO ISO is not the same as SPICE guest tools. The official Windows SPICE
+guest-tools installer includes the SPICE agent and QXL driver. Verify its
+Authenticode signature in Windows before installing; do not disable Secure Boot
+or driver-signature enforcement. QXL's Windows 11 support is not established
+(see the FORNAX runbook for the upstream compatibility caveat and cautious
+installation/validation steps). The bundled installer may also stage unrelated
+VirtIO drivers; on FORNAX's raw-disk VM follow the component-only steps in its
+runbook instead.
+Do not auto-download Windows binaries from bootstrap.
 
 The wizard creates a QEMU guest-agent channel. It is harmless before the guest
 agent is installed and starts working after installing the guest-agent package
@@ -256,8 +268,10 @@ Network:
 
 Resolution:
 
-- Start at `1920x1080`.
-- Avoid large high-DPI or 4K console resolutions until performance is acceptable.
+- With a suitable guest display driver, resize the `virt-viewer` window to
+  request a matching guest resolution; use `F11` for fullscreen.
+- Start at `1920x1080`, then test `2560x1440` and `3840x2160` only if Windows
+  exposes those modes and the display remains stable.
 
 ## Start Or Connect Without virt-manager
 
@@ -269,6 +283,13 @@ omarchy-windows-vm rdp
 omarchy-windows-vm console
 omarchy-windows-vm ip
 ```
+
+`console` opens a standalone `virt-viewer` window with automatic resizing. It
+starts a stopped VM first, and repeated menu clicks do not open duplicate
+viewers. Profiles that specify raw-disk identity also get a fail-closed disk
+and domain-definition preflight before startup. On FORNAX, run
+`omarchy-windows-vm preflight` after any VM XML change; do not start the VM if
+that check fails.
 
 Use another VM name:
 
@@ -338,7 +359,9 @@ attaching a VirtIO ISO, display tweaks, or boot order changes.
 Global Omarchy launchers:
 
 - `Virtual Machines`: opens virt-manager.
-- `Windows VM`: starts/connects to the default Windows VM.
+- `Windows VM`: starts and connects to the configured VM (RDP by default;
+  profiles can select the standalone `virt-viewer` console). The desktop entry
+  is Stow-managed under `stow/os-omarchy/scripts/.local/share/applications/`.
 - `Create Windows VM`: opens the Windows VM wizard in a terminal.
 - `Windows Boot Detection`: read-only native dual-boot detection report
   ([`omarchy-dualboot-windows.md`](omarchy-dualboot-windows.md)).
@@ -354,20 +377,22 @@ This repo also does not auto-mount Windows NTFS partitions, edit fstab, modify
 bootloader configuration, create Windows VMs automatically, or automatically
 consume raw disks.
 
-## Emergency: VM Captures Keyboard/Mouse
+## Graceful VM Shutdown
 
 - Press `Ctrl + Alt`.
 - Try `Ctrl + Alt + G`.
 - Switch to TTY with `Ctrl + Alt + F3` if needed.
-- Stop the VM from a terminal.
+- Request a graceful shutdown and wait for the guest to power off:
 
 ```bash
 virsh -c qemu:///system list --all
 virsh -c qemu:///system shutdown VM_NAME
-virsh -c qemu:///system destroy VM_NAME
 ```
 
-`destroy` force powers off the VM. It does not delete it.
+Do not use `virsh destroy` for a raw-disk Windows guest as a routine shutdown:
+it force-powers-off the guest and can leave the shared Windows installation in
+an unsafe state. If Windows is unresponsive, wait and investigate rather than
+starting the same disk natively or force-stopping it.
 
 ## Removal
 
