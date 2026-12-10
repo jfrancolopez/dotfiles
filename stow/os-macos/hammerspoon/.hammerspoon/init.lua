@@ -1,7 +1,7 @@
 -- Lan Mouse 0.11 truncates high-resolution wheel deltas in its macOS backend.
 -- Compensate only events posted by the local Lan Mouse receiver process so the
 -- Mac's physical mouse and trackpad keep their normal LinearMouse behavior.
-local remoteScrollScale = 3
+local remoteScrollScale = 4
 local remoteVerticalReversed = true
 
 local eventProperties = hs.eventtap.event.properties

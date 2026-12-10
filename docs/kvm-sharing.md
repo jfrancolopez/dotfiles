@@ -84,7 +84,7 @@ warning. Two strategies, combinable:
   the grant is missing.
 - Logs: `~/Library/Logs/dotfiles/lanmouse.{out,err}.log`.
 - With the pinned Lan Mouse v0.11.0, Linux-to-Mac scrolling is source-filtered
-  by the stowed Hammerspoon config. Its defaults (`remoteScrollScale = 3`,
+  by the stowed Hammerspoon config. Its defaults (`remoteScrollScale = 4`,
   `remoteVerticalReversed = true`) scale and reverse only CGEvents posted by
   the local `lan-mouse` process; the Mac's physical mouse and trackpad are
   untouched. Tune these values in
