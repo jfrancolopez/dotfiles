@@ -83,10 +83,11 @@ warning. Two strategies, combinable:
   gui/$(id -u)/com.dotfiles.lanmouse`. `dotfiles update`/`doctor` warn while
   the grant is missing.
 - Logs: `~/Library/Logs/dotfiles/lanmouse.{out,err}.log`.
-- Linux-to-Mac remote scrolling is source-filtered by the stowed Hammerspoon
-  config. It scales only CGEvents posted by the local `lan-mouse` process and
-  can reverse them without changing the Mac's physical mouse or trackpad.
-  Tune `remoteScrollScale` and `remoteVerticalReversed` in
+- With the pinned Lan Mouse v0.11.0, Linux-to-Mac scrolling is source-filtered
+  by the stowed Hammerspoon config. Its defaults (`remoteScrollScale = 3`,
+  `remoteVerticalReversed = true`) scale and reverse only CGEvents posted by
+  the local `lan-mouse` process; the Mac's physical mouse and trackpad are
+  untouched. Tune these values in
   `stow/os-macos/hammerspoon/.hammerspoon/init.lua`, then reload Hammerspoon.
   On macOS 27, grant Hammerspoon access under Privacy & Security -> Device
   Control and Data Access (formerly Accessibility). LinearMouse is configured
@@ -189,12 +190,20 @@ remote clipboard writes received from KDE Connect.
   in lan-mouse or this repo.
 - Other macOS-side issues (modifier injection quirks, Caps Lock) are tracked
   upstream in lan-mouse #450 / PR #460; bump the pin when a release ships.
-- Extremely slow Linux-to-Mac scrolling on v0.11.0 can come from the macOS
-  emulation backend truncating high-resolution `value120` deltas. The current
-  `main-69958c6` pre-release fixes macOS scroll direction but not that magnitude
-  loss, so it is not an upgrade fix for this symptom. Upstream PR #500 adds an
-  accumulator but remains unreleased; do not change the pin until a matching
-  prebuilt release can be installed on every peer.
+- For the pinned v0.11.0, the Hammerspoon workaround above addresses the
+  reversed direction and scales the surviving remote scroll events. It cannot
+  recover high-resolution `value120` deltas already discarded by Lan Mouse's
+  macOS emulation backend, which can still make fine scrolling slow or uneven.
+- Upstream PR [#513](https://github.com/feschber/lan-mouse/pull/513) fixes
+  direction and is included in the downloadable `main-eca73b0` pre-release
+  (commit `69958c6`). Do not combine that build with
+  `remoteVerticalReversed = true`; the upstream build already fixes the sign.
+  It does not fix high-resolution magnitude loss.
+- Upstream PR [#500](https://github.com/feschber/lan-mouse/pull/500) adds a
+  `value120` accumulator, including a follow-up for macOS, but remains
+  unmerged and has no matching release assets. Keep the pinned v0.11.0 and its
+  Hammerspoon workaround until a release with the accumulator can be installed
+  consistently on every peer; do not move just one machine to a pre-release.
 
 ## Rejected Alternatives (July 2026)
 
