@@ -54,6 +54,35 @@ you need its drivers. Before booting the raw Windows disk, ensure Windows was
 fully shut down (not hibernated), Fast Startup is disabled, and no Windows
 partition is mounted in Linux.
 
+## Existing `guinds` VM: No Graphical Display
+
+If `virt-viewer` exits immediately and
+`virsh -c qemu:///system domdisplay guinds` reports `No graphical display
+found`, inspect the persistent VM definition:
+
+```bash
+virsh -c qemu:///system dumpxml --inactive guinds
+```
+
+SPICE configured with `<listen type='none'/>` has no viewer endpoint. Edit the
+persistent definition with `virsh edit guinds` and change its graphics block
+to listen only on localhost:
+
+```xml
+<graphics type='spice' autoport='yes'>
+  <listen type='address' address='127.0.0.1'/>
+  <image compression='off'/>
+</graphics>
+```
+
+This keeps the console off the LAN. The change takes effect on the next VM
+start: request a graceful guest shutdown with
+`virsh -c qemu:///system shutdown guinds`, wait until
+`virsh -c qemu:///system domstate guinds` reports `shut off`, then start it
+again. Verify the endpoint with `virsh -c qemu:///system domdisplay guinds`;
+open it with `virt-viewer --connect qemu:///system guinds` or virt-manager.
+Do not force-stop a Windows guest merely because graceful shutdown takes time.
+
 Native Windows boot remains the preferred path for gaming. Detecting the
 Windows install on the second NVMe and adding it to the Omarchy boot menu is
 covered in [`../omarchy-dualboot-windows.md`](../omarchy-dualboot-windows.md)
