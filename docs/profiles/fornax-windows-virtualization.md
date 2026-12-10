@@ -25,6 +25,35 @@ sudo blkid
 ls -l /dev/disk/by-id/ | grep -i nvme
 ```
 
+## Existing `guinds` VM: Missing CD-ROM ISO
+
+The existing `guinds` VM may retain a VirtIO ISO path under `~/Downloads` even
+after that ISO has been moved or deleted. QEMU then refuses to start the VM
+before Windows boots. This is separate from the raw Windows disk.
+
+Inspect the configured devices and confirm the raw disk still points to the
+Windows disk's stable `/dev/disk/by-id/` path:
+
+```bash
+virsh -c qemu:///system domblklist guinds --details
+virsh -c qemu:///system dumpxml guinds
+```
+
+If the CD-ROM source is missing, eject only that media from the persistent VM
+definition. On the current `guinds` definition, the CD-ROM target is `sdb`;
+check `domblklist` first in case the target has changed:
+
+```bash
+virsh -c qemu:///system change-media guinds sdb --eject --config
+virsh -c qemu:///system domblklist guinds --details
+```
+
+This removes the stale virtual CD-ROM attachment, not the physical Windows
+disk or any Windows data. Reattach a VirtIO ISO later through virt-manager if
+you need its drivers. Before booting the raw Windows disk, ensure Windows was
+fully shut down (not hibernated), Fast Startup is disabled, and no Windows
+partition is mounted in Linux.
+
 Native Windows boot remains the preferred path for gaming. Detecting the
 Windows install on the second NVMe and adding it to the Omarchy boot menu is
 covered in [`../omarchy-dualboot-windows.md`](../omarchy-dualboot-windows.md)
