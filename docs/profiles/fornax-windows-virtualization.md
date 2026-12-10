@@ -155,10 +155,18 @@ The FORNAX profile opts into `virt-viewer` through XWayland with
 and fullscreen. Its Hyprland rule floats the standalone XWayland viewer on
 Samsung `DP-1`; this window-only rule does not set host monitor mode,
 position, or scale, and it does not affect other profiles. SPICE clipboard
-relies on the already-verified agent and channel.
-The remaining manual check is actual interactive resize/fullscreen/clipboard
-behavior, starting at 2560x1440 and trying the Samsung's 3840x2160 mode if
-Windows exposes it and it remains stable.
+sharing is enabled by default in SPICE-GTK
+([reference](https://www.spice-space.org/api/spice-gtk/SpiceGtkSession.html));
+the VM has no clipboard-disable setting. With the viewer open, use normal
+`Ctrl+C`/`Ctrl+V` in either direction. The SPICE agent channel is connected
+and the Windows agent was verified running, so no additional host tool, guest
+driver, or XML change should be needed. Test with harmless text first; clipboard
+contents can be shared automatically while the viewer is connected, so avoid
+copying secrets unless intended.
+
+The remaining manual check is interactive guest resize and clipboard in both
+directions. Start at 2560x1440; try the Samsung's 3840x2160 mode only if Windows
+exposes it and it remains stable.
 Do not run any all-in-one VirtIO/guest-tools installer or install
 `viostor`/`vioscsi` on this raw-disk VM.
 

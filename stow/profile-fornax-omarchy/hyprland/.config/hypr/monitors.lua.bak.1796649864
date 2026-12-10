@@ -1,0 +1,18 @@
+-- Generic form lets Omarchy's display panel persist future scale changes.
+local omarchy_gdk_scale = 2
+local omarchy_monitor_scale = 1.6
+
+hl.env("GDK_SCALE", tostring(omarchy_gdk_scale))
+hl.monitor({ output = "", mode = "preferred", position = "auto", scale = omarchy_monitor_scale })
+-- Philips LEFT - Portrait
+hl.monitor({ output = "HDMI-A-1", mode = "3840x2160@60", position = "0x0", scale = 1.6, transform = 3 })
+
+-- Samsung RIGHT - Landscape. This adapter exposes the panel's native 4K
+-- mode at 60 Hz, so use it at the same scale as the Philips.
+hl.monitor({ output = "DP-2", mode = "3840x2160@60", position = "1350x0", scale = 1.6, transform = 0 })
+-- Samsung as default startup monitor
+hl.config({
+	cursor = {
+		default_monitor = "DP-2",
+	},
+})
