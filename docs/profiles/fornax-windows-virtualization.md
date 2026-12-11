@@ -46,6 +46,49 @@ included in dotfiles or the recovery pack. The XML backups under
 `~/.local/state/libvirt/` are only on the laptop until copied elsewhere. Do not
 put NVRAM, TPM state, or private VM exports in Git.
 
+## Replicate the Configuration on Another Omarchy Host
+
+The reusable configuration lives in the shared launcher
+`stow/os-omarchy/scripts/.local/bin/omarchy-windows-vm`, the Omarchy VM package
+list, and the FORNAX runbook. The FORNAX-specific launcher values live in
+`stow/profile-fornax-omarchy/dotfiles/.config/dotfiles/windows-vm.conf`.
+
+The current guest's hardware baseline is:
+
+| Part | `guinds` setting |
+|---|---|
+| Machine / firmware | Q35, OVMF UEFI, Secure Boot enabled |
+| CPU / memory | Host-passthrough, guest VMX disabled, 8 vCPUs (1 socket × 8 cores × 1 thread), 16 GiB |
+| Windows disk | One direct raw block disk, presented on the NVMe bus; no image or overlay |
+| TPM | TPM 2.0 emulator, `tpm-tis` model |
+| Display | QXL (`ram=262144`, `vram=262144`, `vgamem=65536` KiB); SPICE listens on `127.0.0.1` |
+| Network | One RTL8139 NIC on libvirt's `default` NAT network |
+| SPICE channels | Agent channel `com.redhat.spice.0` and WebDAV port `org.spice-space.webdav.0` |
+| Host folder share | `virt-viewer --spice-shared-dir`; choose a dedicated owner-only directory and enable sharing in viewer preferences |
+
+The profile also records the FORNAX disk's stable by-id path, serial and EFI
+PARTUUID, plus the VM UUID, MAC address, OVMF/NVRAM paths, and preflight
+expectations. Those values identify this specific host and Windows installation;
+they are not generic defaults. On another computer, create that computer's
+`profile-<hostname>-omarchy` layer and set its actual disk identity and local
+firmware/NVRAM path in its own `windows-vm.conf`. Never copy these identity
+values blindly or use unstable `/dev/nvmeNn1` names.
+
+For a new host, install the packages from `packages/os-omarchy/pacman.txt`,
+run `omarchy-libvirt-setup`, and follow the raw-disk safety checks in this
+runbook. The generic `omarchy-windows-vm-create` wizard is for new VMs and its
+raw-disk mode uses SATA; it does not reproduce this NVMe configuration. If
+moving this same Windows installation, only attach its raw disk to one host at
+a time and preserve the domain identity, EFI NVRAM, and TPM state together.
+Changing the TPM or hardware identity can trigger BitLocker recovery or
+Windows activation. For an independent Windows installation, use new VM
+identity values and follow the guest's normal driver-install path instead.
+
+The live libvirt XML is intentionally not tracked: it contains host paths and
+is coupled to private NVRAM/TPM state. The settings above and the guarded
+FORNAX profile are the Git source of truth; keep any XML export needed to move
+the existing VM in encrypted external storage.
+
 ## Root Cause And Known-Working Guest Configuration
 
 The boot investigation found `INACCESSIBLE_BOOT_DEVICE (0x7B)` after guest VMX

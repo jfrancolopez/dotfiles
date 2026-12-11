@@ -218,5 +218,6 @@ Desktop and machines:
 - [`wallpapers.md`](wallpapers.md) — wallpaper rotation.
 - [`kvm-sharing.md`](kvm-sharing.md) — lan-mouse keyboard/mouse sharing between machines.
 - [`omarchy-virtualization.md`](omarchy-virtualization.md) — Windows VMs on Omarchy.
+- [`profiles/fornax-windows-virtualization.md`](profiles/fornax-windows-virtualization.md) — FORNAX `guinds` raw-disk Windows VM settings and replication notes.
 - [`omarchy-dockurr-windows.md`](omarchy-dockurr-windows.md) — dockurr-based Windows with RDP.
 - [`omarchy-dualboot-windows.md`](omarchy-dualboot-windows.md) — native Windows dual boot (manual, optional).
