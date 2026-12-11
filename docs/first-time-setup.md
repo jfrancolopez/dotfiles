@@ -53,6 +53,15 @@ the active profile should be `profile-nox-omarchy`.
 - Authenticate Tailscale manually: `sudo tailscale up`.
 - Log in to Atuin manually: `atuin login -u <username> && atuin sync`; see
   [`atuin.md`](atuin.md).
+- On FORNAX, enable the stowed Voxtype user service after bootstrap:
+  `systemctl --user enable --now voxtype.service`. If the Omarchy Voxtype
+  settings/meetings plugin link is missing after `voxtype-bin` installs:
+
+  ```bash
+  mkdir -p ~/.config/omarchy/plugins
+  ln -s /usr/share/voxtype/omarchy-plugin/io.voxtype.settings \
+    ~/.config/omarchy/plugins/io.voxtype.settings
+  ```
 - Restore private keys only from the encrypted recovery pack.
 - Configure recovery email after keys are restored: `dotfiles recovery setup`.
 - Keep passwords in Vaultwarden, never in Git.

@@ -8,3 +8,6 @@ alsa-tools
 ollama
 ollama-cuda
 lmstudio-bin
+
+# Local speech-to-text daemon and Omarchy settings/meetings plugin.
+voxtype-bin

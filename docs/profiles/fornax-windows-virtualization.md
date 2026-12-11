@@ -29,6 +29,23 @@ Before using the FORNAX Windows disk in a VM:
   while native Windows or any Windows partition is active.
 - Back up important data.
 
+## Host Reinstall / Disk Format
+
+The Windows guest's physical NVMe and FORNAX's encrypted Omarchy root are two
+separate internal drives of the same model. The Windows drive is passed
+directly to `guinds`; the VM definition, EFI NVRAM, and TPM state remain on the
+Linux root drive. Device names such as `/dev/nvme0n1` can change, so identify
+the intended target by its stable `/dev/disk/by-id/` link and verify it before
+formatting.
+
+If preserving `guinds`, shut Windows down cleanly and copy the current
+persistent domain XML, `/var/lib/libvirt/qemu/nvram/guinds_VARS.fd`, and the
+libvirt `swtpm` state to encrypted external storage before reinstalling. Keep
+the XML and firmware/TPM state together; none of these host-side files are
+included in dotfiles or the recovery pack. The XML backups under
+`~/.local/state/libvirt/` are only on the laptop until copied elsewhere. Do not
+put NVRAM, TPM state, or private VM exports in Git.
+
 ## Root Cause And Known-Working Guest Configuration
 
 The boot investigation found `INACCESSIBLE_BOOT_DEVICE (0x7B)` after guest VMX
@@ -169,6 +186,36 @@ directions. Start at 2560x1440; try the Samsung's 3840x2160 mode only if Windows
 exposes it and it remains stable.
 Do not run any all-in-one VirtIO/guest-tools installer or install
 `viostor`/`vioscsi` on this raw-disk VM.
+
+### SPICE WebDAV Folder Share
+
+The dedicated host share is
+`~/VirtualMachines/guinds/shared` (owner-only mode `700`). The FORNAX profile
+passes it to `virt-viewer` with `--spice-shared-dir`; this selects the directory
+but does not enable sharing by itself. In the standalone viewer, open **File →
+Preferences**, enable **Share folder**, and leave **Read only** unchecked for
+the requested read/write access. The preference may need to be enabled again
+for a new viewer session.
+
+The persistent `guinds` definition has one additional SPICE port channel:
+`org.spice-space.webdav.0`. It was added while Windows was shut off and changes
+nothing else in the VM definition. The pre-change XML is kept outside Git at
+`~/.local/state/libvirt/guinds-before-webdav-channel-20261210-170610.xml`
+(mode 600).
+
+Windows also needs the official x64 `spice-webdavd` 2.4 service installed; this
+is separate from guest drivers and does not require reinstalling any. Its MSI
+SHA-256 is
+`f278c17fca6b129eb5c9a46b8634af2ecfaf3bca8903eb9a5c7874f0e45f82b9`.
+The published detached signature verifies under key fingerprint
+`206D 3B35 2F56 6F3B 0E65 72E9 97D9 123D E37A 484F`; GPG reports a good
+signature but the key has not been independently certified here. Confirm the
+hash before installing, and install only this WebDAV MSI—not the bundled
+SPICE/VirtIO guest-tools package. After installation, test both directions
+using harmless files in the dedicated share. Treat anything placed there as
+available to the Windows guest while sharing is enabled. Do not consider the
+share fully operational until the Windows service is installed and both
+read/write directions have been tested.
 
 The fallback candidate is the signed VirtIO GPU DOD driver (`viogpudo`) from
 the [VirtIO-Win Windows driver repository](https://github.com/virtio-win/kvm-guest-drivers-windows);

@@ -24,6 +24,8 @@ change true everywhere it should apply.
 | Atuin | `stow/global/atuin/.config/atuin/config.toml` |
 | Neovim | `stow/global/neovim/.config/nvim/` |
 | Espanso shared snippets/settings (all Omarchy machines) | `stow/os-omarchy/espanso/.config/espanso/` (see `docs/espanso.md`) |
+| FORNAX Voxtype config and user service | `stow/profile-fornax-omarchy/voxtype/.config/voxtype/` and `stow/profile-fornax-omarchy/voxtype/.config/systemd/user/` |
+| Custom Omarchy plugin snapshots | `stow/os-omarchy/omarchy/.config/omarchy/plugins/` |
 | OpenCode local LLM providers/models | `stow/global/opencode/.config/opencode/opencode.json` (see `docs/local-llm.md`) |
 | macOS first-time setup | `docs/macos-first-time-setup.md` |
 | macOS personal reference | `docs/macos-personal.md` |

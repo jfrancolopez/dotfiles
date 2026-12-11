@@ -503,6 +503,18 @@ case "$mode" in
       no) ;;
       *) die "invalid WINDOWS_VM_VIEWER_FULLSCREEN in $config_file (use yes or no)" ;;
     esac
+    if [[ -n "${WINDOWS_VM_SHARED_DIR:-}" ]]; then
+      shared_dir="$WINDOWS_VM_SHARED_DIR"
+      [[ "$shared_dir" != "/" && "$shared_dir" != "$HOME" ]] ||
+        die "WINDOWS_VM_SHARED_DIR must not expose the filesystem or entire home directory"
+      if [[ ! -e "$shared_dir" ]]; then
+        install -d -m 700 -- "$shared_dir" ||
+          die "could not create the configured shared folder: $shared_dir"
+      fi
+      [[ -d "$shared_dir" && ! -L "$shared_dir" && -O "$shared_dir" && -r "$shared_dir" && -w "$shared_dir" ]] ||
+        die "configured shared folder must be an owned, readable, writable directory (not a symlink): $shared_dir"
+      viewer_args+=(--spice-shared-dir "$shared_dir")
+    fi
     viewer_args+=(--auto-resize always --reconnect)
     case "${WINDOWS_VM_VIEWER_XWAYLAND:-no}" in
       yes)
