@@ -82,12 +82,12 @@ cmd_apply() {
   [[ "${1:-}" == "--dry-run" ]] && extra=(--no --verbose)
   info "machine: $(detect_hostname) ($(detect_os)); profile: $(active_profile)"
   if [[ ${#extra[@]} -gt 0 ]]; then
-    apply_all_layers "${extra[@]}" || warn "dry-run found stow conflicts (nothing changed)"
+    apply_all_layers "${extra[@]}" || return 1
   else
     apply_all_layers
   fi
   refresh_after_apply "$([[ ${#extra[@]} -gt 0 ]] && printf 1 || printf 0)"
-  [[ ${#extra[@]} -eq 0 ]] && ok "layers applied"
+  if [[ ${#extra[@]} -eq 0 ]]; then ok "layers applied"; fi
 }
 
 install_missing_packages() {
@@ -160,6 +160,10 @@ install_missing_macos_mas_apps() {
   done < <(desired_mas_packages)
   [[ ${#ids[@]} -gt 0 ]] || return 0
   info "Checking App Store apps"
+  if [[ "$dry" -eq 1 ]]; then
+    dim "  would check App Store installation state for IDs: ${ids[*]}"
+    return 0
+  fi
   if ! command -v mas >/dev/null 2>&1; then
     warn "mas not installed yet; rerun dotfiles update after brew installs it"
     return 0
@@ -173,10 +177,6 @@ install_missing_macos_mas_apps() {
     return 0
   fi
   printf '  missing App Store app id(s): %s\n' "${missing[*]}"
-  if [[ "$dry" -eq 1 ]]; then
-    dim "  would run: mas install ${missing[*]}"
-    return 0
-  fi
   if ! have_tty; then
     warn "App Store installs skipped: no TTY"
     warn "run later: mas install ${missing[*]}"
@@ -391,7 +391,7 @@ install_or_update_debian_yazi() {
 }
 
 install_missing_omarchy_packages() {
-  local dry="$1" missing_pacman=() declared_aur=() missing_aur=() p aur_mgr
+  local dry="$1" missing_pacman=() missing_aur=() p
 
   validate_package_declarations || return 1
 
@@ -428,178 +428,16 @@ install_missing_omarchy_packages() {
   info "Checking AUR profile packages"
   while read -r p; do
     [[ -z "$p" ]] && continue
-    declared_aur+=("$p")
     _pkg_installed "$p" || missing_aur+=("$p")
   done < <(desired_aur_packages)
-  if [[ ${#declared_aur[@]} -eq 0 ]]; then
-    ok "no AUR profile packages declared"
-    return 0
-  fi
-
-  prepare_omarchy_espanso_upgrade "$dry" || return 1
-  ensure_paru_available "$dry" "${declared_aur[@]}" || return 1
-  if [[ ${#missing_aur[@]} -eq 0 ]]; then
-    ok "all AUR profile packages installed"
-    install_or_update_omarchy_espanso_gui "$dry"
-    return $?
-  fi
-
-  aur_mgr="$(aur_pkg_manager)"
-  [[ "$dry" -eq 1 && -z "$aur_mgr" ]] && aur_mgr="paru -S --needed --noconfirm --skipreview"
-  if [[ -z "$aur_mgr" ]]; then
-    warn "AUR packages are declared but paru is not installed: ${missing_aur[*]}"
-    return 1
-  fi
-  printf '  missing AUR: %s\n' "${missing_aur[*]}"
-  if [[ "$dry" -eq 1 ]]; then
-    dim "  would run: $aur_mgr ${missing_aur[*]}"
-  elif ! have_tty; then
-    warn "AUR installs require a TTY so paru cannot silently choose provider defaults"
-    return 1
+  if [[ ${#missing_aur[@]} -gt 0 ]]; then
+    warn "Optional AUR packages deferred: ${missing_aur[*]}"
+    dim "  Review and install separately via Omarchy’s AUR menu; a source build may be required."
   else
-    info "Installing AUR packages with paru: ${missing_aur[*]}"
-    info "Using non-interactive trusted profile mode: --noconfirm --skipreview"
-    # shellcheck disable=SC2086
-    if ! $aur_mgr "${missing_aur[@]}" </dev/tty; then
-      warn "paru failed installing AUR packages: ${missing_aur[*]}"
-      return 1
-    fi
-    for p in "${missing_aur[@]}"; do
-      if _pkg_installed "$p"; then
-        ok "installed AUR package: $p"
-      else
-        warn "AUR package install completed but package is still missing: $p"
-        return 1
-      fi
-    done
+    ok "all declared AUR packages satisfied"
   fi
-  install_or_update_omarchy_espanso_gui "$dry"
 }
 
-# Replace the known-broken Debian binary package before installing the native
-# Arch build. This is limited to the explicit package migration in our profile.
-prepare_omarchy_espanso_upgrade() {
-  local dry="$1"
-  local pacman_args=(-R --noconfirm)
-
-  package_declared espanso-wayland || return 0
-  _pkg_installed espanso-wayland-bin || return 0
-
-  if [[ "$dry" -eq 1 ]]; then
-    dim "  would remove incompatible espanso-wayland-bin before installing espanso-wayland"
-    return 0
-  fi
-  if ! confirm "Remove incompatible espanso-wayland-bin before installing espanso-wayland?"; then
-    warn "keeping espanso-wayland-bin; native Espanso migration skipped"
-    return 1
-  fi
-  if ! have_tty; then
-    warn "replacing espanso-wayland-bin requires a TTY for sudo"
-    return 1
-  fi
-
-  info "Removing incompatible espanso-wayland-bin"
-  # shellcheck disable=SC2024
-  if ! sudo pacman "${pacman_args[@]}" espanso-wayland-bin </dev/tty; then
-    warn "failed to remove espanso-wayland-bin; native Espanso migration stopped"
-    return 1
-  fi
-  ok "removed espanso-wayland-bin"
-}
-
-# Espanso GUI publishes a prebuilt Arch package outside the AUR. Install the
-# latest stable release only after verifying the checksum advertised by GitHub.
-install_or_update_omarchy_espanso_gui() (
-  local dry="$1" arch tag version asset installed_version download_url digest
-  local release_json package_file expected_sha actual_sha
-  local pacman_args=(-U --needed)
-
-  arch="$(uname -m)"
-  if [[ "$arch" != "x86_64" ]]; then
-    warn "Espanso GUI's prebuilt Arch package is not available for $arch; skipping"
-    return 0
-  fi
-  if [[ "$dry" -eq 1 ]]; then
-    dim "  would check the latest stable Espanso GUI Arch package and install/update it after SHA-256 verification"
-    return 0
-  fi
-  for cmd in curl jq sha256sum vercmp pacman; do
-    if ! command -v "$cmd" >/dev/null 2>&1; then
-      warn "$cmd is required to install/update the verified Espanso GUI Arch package"
-      return 1
-    fi
-  done
-
-  local tmpdir
-  tmpdir="$(mktemp -d)"
-  trap 'rm -rf "$tmpdir"' EXIT
-  release_json="$tmpdir/release.json"
-  if ! curl -fsSL --retry 3 --connect-timeout 10 \
-    https://api.github.com/repos/johannjdk/espanso-gui/releases/latest \
-    -o "$release_json"; then
-    warn "could not check the latest Espanso GUI release; leaving the installed version unchanged"
-    return 1
-  fi
-
-  tag="$(jq -r '.tag_name // empty' "$release_json")"
-  if [[ ! "$tag" =~ ^v[0-9]+([.][0-9]+)*$ ]]; then
-    warn "unexpected Espanso GUI release tag from GitHub: ${tag:-missing}"
-    return 1
-  fi
-  version="${tag#v}"
-  asset="espanso-gui-qt-${version}-linux-arch.pkg.tar.zst"
-  installed_version="$(pacman -Q espanso-gui-qt 2>/dev/null | awk '{print $2}' || true)"
-  if [[ -n "$installed_version" ]]; then
-    # Pacman includes pkgrel (for example 1.3.6-1); compare the upstream
-    # release version to avoid reinstalling an identical Arch package.
-    installed_version="${installed_version#*:}"
-    installed_version="${installed_version%-*}"
-    if [[ "$(vercmp "$installed_version" "$version")" -ge 0 ]]; then
-      ok "Espanso GUI current: $installed_version"
-      return 0
-    fi
-  fi
-
-  download_url="$(jq -r --arg asset "$asset" '.assets[] | select(.name == $asset) | .browser_download_url' "$release_json")"
-  digest="$(jq -r --arg asset "$asset" '.assets[] | select(.name == $asset) | .digest // empty' "$release_json")"
-  if [[ "$download_url" != "https://github.com/johannjdk/espanso-gui/releases/download/$tag/$asset" ]]; then
-    warn "latest Espanso GUI release does not include the expected Arch package: $asset"
-    return 1
-  fi
-  if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
-    warn "latest Espanso GUI release metadata has no usable SHA-256 digest for $asset"
-    return 1
-  fi
-
-  package_file="$tmpdir/$asset"
-  info "Downloading Espanso GUI $version Arch package"
-  if ! curl -fsSL --retry 3 --connect-timeout 10 "$download_url" -o "$package_file"; then
-    warn "failed to download Espanso GUI package: $download_url"
-    return 1
-  fi
-  expected_sha="${digest#sha256:}"
-  actual_sha="$(sha256sum "$package_file" | awk '{print $1}')"
-  if [[ "$actual_sha" != "$expected_sha" ]]; then
-    warn "Espanso GUI package SHA-256 mismatch; refusing to install"
-    return 1
-  fi
-
-  [[ "${DOTFILES_ASSUME_YES:-0}" == "1" ]] && pacman_args+=(--noconfirm)
-  info "Installing verified Espanso GUI $version package with pacman"
-  if have_tty; then
-    # shellcheck disable=SC2024
-    if ! sudo pacman "${pacman_args[@]}" "$package_file" </dev/tty; then
-      warn "failed to install Espanso GUI Arch package"
-      return 1
-    fi
-  elif ! sudo pacman "${pacman_args[@]}" "$package_file"; then
-    warn "failed to install Espanso GUI Arch package"
-    return 1
-  fi
-  ok "Espanso GUI installed/updated to $version"
-)
-
-# --- update --------------------------------------------------------------
 cmd_update() {
   local dry=0
   local stow_failed=0
@@ -607,7 +445,7 @@ cmd_update() {
 
   info "Update plan for $(detect_hostname) ($(detect_os)); profile: $(active_profile):"
   if [[ "$(detect_os)" == "omarchy" ]]; then
-    printf '  1. git pull --ff-only\n  2. install pacman profile packages\n  3. install paru/AUR packages and verified Espanso GUI release\n  4. re-stow layers (conflict wizard; never silently overwritten)\n  5. targeted desktop/system refreshes\n'
+    printf '  1. git pull --ff-only\n  2. install repository packages and report optional AUR packages\n  3. re-stow layers (conflict wizard)\n  4. targeted desktop/system refreshes\n'
   elif [[ "$(detect_os)" == "macos" ]]; then
     printf '  1. git pull --ff-only\n  2. install brew formulae\n  3. install brew casks + App Store apps\n  4. re-stow layers (conflict wizard; never silently overwritten)\n  5. targeted refreshes\n'
   else
@@ -622,10 +460,14 @@ cmd_update() {
   # 1. pull
   info "Pulling repo"
   if [[ $dry -eq 1 ]]; then
-    git -C "$DOTFILES_DIR" fetch --dry-run 2>&1 | sed 's/^/  /' || true
+    dim "  would fast-forward from the configured remote (no network check)"
   else
     if ! update_repo_safely; then
       return 1
+    fi
+    if [[ "$(detect_os)" == "omarchy" && "${DOTFILES_STOW_CONFLICTS:-}" == "skip" ]]; then
+      info "Checking Stow targets before installing profile packages"
+      apply_all_layers --no || return 1
     fi
   fi
 
@@ -663,6 +505,7 @@ cmd_update() {
 
   if [[ $pkg_failed -eq 1 ]]; then
     warn "update finished, but some packages did not install; fix the package error above and rerun dotfiles update"
+    return 1
   elif [[ $dry -eq 0 ]]; then
     ok "update complete"
   fi
@@ -793,7 +636,8 @@ refresh_omarchy_session() {
     run_refresh_cmd "$dry" "waybar user service restarted" systemctl --user restart waybar.service || true
   fi
 
-  if command -v hypridle >/dev/null 2>&1 && [[ -f "$HOME/.config/hypr/hypridle.conf" ]]; then
+  if [[ "$(active_profile)" == "profile-fornax-omarchy" ]] &&
+    command -v hypridle >/dev/null 2>&1 && [[ -f "$HOME/.config/hypr/hypridle.conf" ]]; then
     if [[ "$dry" -eq 1 ]]; then
       dim "  would restart profile Hypridle policy"
     else
@@ -839,10 +683,13 @@ configure_declared_services() {
   fi
   [[ "$(detect_os)" == "omarchy" ]] || return 0
   configure_omarchy_espanso "$dry" || true
-  configure_omarchy_lanmouse "$dry" || true
-  configure_omarchy_kdeconnect "$dry" || true
+  if [[ "$(active_profile)" != "profile-nox-omarchy" ]]; then
+    configure_omarchy_lanmouse "$dry" || true
+    configure_omarchy_kdeconnect "$dry" || true
+  fi
   configure_omarchy_clipboard_notify "$dry" || true
   configure_omarchy_llm_host "$dry" || true
+  [[ "$(active_profile)" != "profile-nox-omarchy" ]] || return 0
   package_declared tailscale || return 0
   command -v systemctl >/dev/null 2>&1 || return 0
   command -v tailscaled >/dev/null 2>&1 || command -v tailscale >/dev/null 2>&1 || return 0
@@ -869,7 +716,7 @@ configure_omarchy_espanso() {
     return 0
   fi
   if [[ ! -x /usr/bin/espanso ]]; then
-    warn "espanso-wayland is declared but /usr/bin/espanso is missing; rerun dotfiles update after package installation"
+    warn "Espanso is optional and not installed; see docs/espanso.md for separate setup"
     return 0
   fi
   if ! systemd_user_ready; then
@@ -1128,7 +975,7 @@ configure_macos_declared_services() {
   local dry="$1"
   configure_macos_trusted_taps "$dry"
   package_declared_short tailscale && configure_macos_tailscale "$dry" || true
-  configure_macos_ladomum_resolver "$dry" || true
+  configure_macos_private_resolver "$dry" || true
   configure_macos_jetbrains_mono_font "$dry"
   package_declared_short dbus && configure_macos_dbus "$dry" || true
   package_declared_short borders && configure_macos_dotfiles_launchagent "$dry" borders || true
@@ -1232,39 +1079,39 @@ configure_macos_tailscale() {
   fi
 }
 
-configure_macos_ladomum_resolver() {
+configure_macos_private_resolver() {
   local dry="$1" source_file target_file
-  source_file="$(_macos_ladomum_resolver_source)"
-  target_file="$(_macos_ladomum_resolver_target)"
+  source_file="$(_macos_private_resolver_source)" || return 0
+  target_file="/etc/resolver/${source_file##*/}"
 
   if [[ ! -r "$source_file" ]]; then
-    warn "ladomum.com resolver source missing: $source_file"
+    warn "private DNS resolver source missing: $source_file"
     return 0
   fi
   if [[ -r "$target_file" ]] && cmp -s "$source_file" "$target_file"; then
-    ok "ladomum.com resolver installed"
+    ok "private DNS resolver installed"
     return 0
   fi
   if [[ "$dry" -eq 1 ]]; then
-    dim "  would install resolver: $target_file"
+    dim "  would install the configured private DNS resolver"
     return 0
   fi
   if ! have_tty; then
-    warn "ladomum.com resolver install needs sudo from a TTY"
-    warn "  run: sudo mkdir -p /etc/resolver && sudo install -m 0644 \"$source_file\" \"$target_file\""
+    warn "private DNS resolver install needs sudo from a TTY"
+    warn "  rerun dotfiles update from an interactive terminal"
     return 0
   fi
-  if confirm "Install macOS resolver for ladomum.com?"; then
+  if confirm "Install the configured macOS private DNS resolver?"; then
     if sudo mkdir -p /etc/resolver && sudo install -m 0644 "$source_file" "$target_file"; then
       dscacheutil -flushcache >/dev/null 2>&1 || true
       sudo killall -HUP mDNSResponder >/dev/null 2>&1 || true
-      ok "ladomum.com resolver installed"
+      ok "private DNS resolver installed"
     else
-      warn "failed to install ladomum.com resolver"
-      warn "  run: sudo mkdir -p /etc/resolver && sudo install -m 0644 \"$source_file\" \"$target_file\""
+      warn "failed to install private DNS resolver"
+      warn "  rerun dotfiles update from an interactive terminal"
     fi
   else
-    warn "ladomum.com resolver not installed; run dotfiles update when ready"
+    warn "private DNS resolver not installed; run dotfiles update when ready"
   fi
 }
 
@@ -2144,11 +1991,7 @@ cmd_oled() {
 
 # --- local LLM / OpenCode fleet -------------------------------------------
 opencode_config_path() {
-  if [[ -f "$DOTFILES_DIR/stow/global/opencode/.config/opencode/opencode.json" ]]; then
-    printf '%s\n' "$DOTFILES_DIR/stow/global/opencode/.config/opencode/opencode.json"
-  else
-    printf '%s\n' "$HOME/.config/opencode/opencode.json"
-  fi
+  printf '%s\n' "${OPENCODE_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/opencode/opencode.json}"
 }
 
 llm_require_jq() {
@@ -2987,7 +2830,7 @@ _terminal_doctor() {
 
 update_repo_safely() {
   local current_branch dirty choice default_branch
-  dirty="$(git -C "$DOTFILES_DIR" status --porcelain)"
+  dirty="$(git --no-optional-locks -C "$DOTFILES_DIR" status --porcelain)"
   if [[ -n "$dirty" ]]; then
     warn "repo has local changes; pull skipped until you choose how to handle them"
     git -C "$DOTFILES_DIR" status --short --branch
@@ -3125,20 +2968,11 @@ cmd_doctor() {
     git@github.com:*) ok "GitHub remote uses SSH" ;;
     https://github.com/*) warn "GitHub remote uses HTTPS; password auth does not work. Run: dotfiles git setup-ssh" ;;
     "") warn "Git remote origin not configured" ;;
-    *) dim "  git remote: $remote" ;;
+    *) dim "  git remote origin configured" ;;
   esac
 
   info "Declared package health"
   validate_package_declarations || failed=1
-  if [[ "$os" == "omarchy" ]] && aur_packages_declared; then
-    local aur_health
-    aur_health="$(paru_health_status 2>/dev/null || true)"
-    case "$aur_health" in
-      ready) ok "paru AUR helper ready" ;;
-      missing) warn "AUR packages are declared but paru is missing"; failed=1 ;;
-      broken:*) warn "paru installed but broken: ${aur_health#broken: }"; failed=1 ;;
-    esac
-  fi
   missing=0
   while read -r p; do
     [[ -z "$p" ]] && continue
@@ -3157,14 +2991,14 @@ cmd_doctor() {
   _terminal_doctor || failed=1
 
   info "Stow health"
-  if apply_all_layers --no --verbose >/tmp/dotfiles-doctor-stow.$$ 2>&1; then
+  local stow_output
+  if stow_output="$(apply_all_layers --no --verbose 2>&1)"; then
     ok "stow dry-run clean"
   else
     warn "stow dry-run found issues"
-    sed 's/^/  /' /tmp/dotfiles-doctor-stow.$$ >&2
+    printf '  %s\n' "${stow_output//$'\n'/$'\n  '}" >&2
     failed=1
   fi
-  rm -f /tmp/dotfiles-doctor-stow.$$
 
   if [[ "$(detect_os)" == "omarchy" ]]; then
     for cmd in ghostty brave firefox atuin zoxide yazi satty tailscale; do
@@ -3241,7 +3075,7 @@ cmd_doctor() {
     _clipboard_notify_doctor || failed=1
     _macos_nerd_font_doctor || failed=1
     _macos_tailscale_doctor || failed=1
-    _macos_ladomum_resolver_doctor || failed=1
+    _macos_private_resolver_doctor || failed=1
     _macos_mas_doctor || failed=1
     _macos_dock_doctor || failed=1
     _macos_finder_doctor || failed=1
@@ -3268,9 +3102,10 @@ cmd_status() {
   if [[ -d "$DOTFILES_DIR/.git" ]]; then
     info "Repo"
     local branchline dirty remote
-    branchline="$(git -C "$DOTFILES_DIR" status -sb | sed -n '1p')"
-    dirty="$(git -C "$DOTFILES_DIR" status --porcelain | grep -c '' || true)"
-    remote="$(git -C "$DOTFILES_DIR" remote get-url origin 2>/dev/null || true)"
+    branchline="$(git --no-optional-locks -C "$DOTFILES_DIR" status -sb | sed -n '1p')"
+    dirty="$(git --no-optional-locks -C "$DOTFILES_DIR" status --porcelain | grep -c '' || true)"
+    remote=none
+    if git -C "$DOTFILES_DIR" remote get-url origin >/dev/null 2>&1; then remote=configured; fi
     printf '  %s\n  dirty    : %s file(s)\n  remote   : %s\n' "$branchline" "$dirty" "${remote:-none}"
     [[ "$dirty" -gt 0 ]] && printf '  inspect  : git status --short --branch && git diff --name-only\n'
   fi
@@ -3287,7 +3122,6 @@ cmd_status() {
     done < <(desired_packages)
     [[ $missing_count -eq 0 ]] && ok "all declared packages installed"
   fi
-  _aur_helper_status
 
   info "Sync tools"
   _tailscale_status
@@ -3330,13 +3164,13 @@ cmd_status() {
   fi
 
   info "Stow state"
-  if apply_all_layers --no --verbose >/tmp/dotfiles-status-stow.$$ 2>&1; then
+  local stow_output
+  if stow_output="$(apply_all_layers --no --verbose 2>&1)"; then
     ok "stow dry-run clean"
   else
     warn "stow dry-run reports conflicts or drift"
-    sed 's/^/  /' /tmp/dotfiles-status-stow.$$ >&2
+    printf '  %s\n' "${stow_output//$'\n'/$'\n  '}" >&2
   fi
-  rm -f /tmp/dotfiles-status-stow.$$
 
   info "Service state"
   case "$os" in
@@ -3359,7 +3193,7 @@ cmd_status() {
       _macos_dbus_session_status
       _macos_dotfiles_launchagent_status kdeconnectd kdeconnectd
       _macos_dotfiles_launchagent_status kdeconnect 'KDE Connect'
-      _macos_ladomum_resolver_status
+      _macos_private_resolver_status
       _lanmouse_status
       _kdeconnect_devices_status
       _clipboard_notify_status
@@ -3910,7 +3744,8 @@ cmd_git() {
       printf '  3. Add it in GitHub: Settings -> SSH and GPG keys -> New SSH key\n'
       printf '  4. Test auth:\n'
       printf '     ssh -T git@github.com\n'
-      remote="$(git -C "$DOTFILES_DIR" remote get-url origin 2>/dev/null || true)"
+      remote=none
+    if git -C "$DOTFILES_DIR" remote get-url origin >/dev/null 2>&1; then remote=configured; fi
       if [[ "$remote" == git@github.com:* ]]; then
         ok "origin already uses SSH: $remote"
       elif [[ "$remote" == https://github.com/* ]]; then
@@ -4055,18 +3890,6 @@ package_declared_short() {
     [[ "${declared##*/}" == "$pkg" ]] && return 0
   done < <(desired_packages)
   return 1
-}
-
-_aur_helper_status() {
-  [[ "$(detect_os)" == "omarchy" ]] || return 0
-  aur_packages_declared || return 0
-  local health
-  health="$(paru_health_status 2>/dev/null || true)"
-  case "$health" in
-    ready) ok "AUR helper ready: paru" ;;
-    missing) printf '  AUR helper: missing\n' ;;
-    broken:*) warn "AUR helper broken: ${health#broken: }" ;;
-  esac
 }
 
 # --- lan-mouse (KVM sharing) helpers --------------------------------------
@@ -4379,41 +4202,39 @@ _macos_tailscale_doctor() {
   fi
 }
 
-_macos_ladomum_resolver_source() {
-  local source_file
-  source_file="$HOME/.local/share/dotfiles/resolver/ladomum.com"
-  if [[ -r "$source_file" ]]; then
-    printf '%s\n' "$source_file"
-  else
-    printf '%s\n' "$DOTFILES_DIR/stow/os-macos/resolver/.local/share/dotfiles/resolver/ladomum.com"
-  fi
+_macos_private_resolver_source() {
+  local source_file domain
+  source_file="${DOTFILES_MACOS_RESOLVER_FILE:-}"
+  [[ -n "$source_file" && -f "$source_file" && -r "$source_file" ]] || return 1
+  domain="${source_file##*/}"
+  # The basename goes under /etc/resolver. Require a DNS name.
+  [[ "$domain" =~ ^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$ ]] || return 1
+  printf '%s\n' "$source_file"
 }
 
-_macos_ladomum_resolver_target() {
-  printf '/etc/resolver/ladomum.com\n'
-}
-
-_macos_ladomum_resolver_installed() {
+_macos_private_resolver_installed() {
   local source_file target_file
-  source_file="$(_macos_ladomum_resolver_source)"
-  target_file="$(_macos_ladomum_resolver_target)"
-  [[ -r "$source_file" && -r "$target_file" ]] && cmp -s "$source_file" "$target_file"
+  source_file="$(_macos_private_resolver_source)" || return 1
+  target_file="/etc/resolver/${source_file##*/}"
+  [[ -r "$target_file" ]] && cmp -s "$source_file" "$target_file"
 }
 
-_macos_ladomum_resolver_doctor() {
-  if _macos_ladomum_resolver_installed; then
-    ok "ladomum.com resolver installed"
+_macos_private_resolver_doctor() {
+  [[ -n "${DOTFILES_MACOS_RESOLVER_FILE:-}" ]] || return 0
+  if _macos_private_resolver_installed; then
+    ok "private DNS resolver installed"
   else
-    warn "ladomum.com resolver missing or drifted; run: dotfiles update"
+    warn "private DNS resolver missing or drifted; run: dotfiles update"
     return 1
   fi
 }
 
-_macos_ladomum_resolver_status() {
-  if _macos_ladomum_resolver_installed; then
-    printf '  ladomum.com resolver: installed\n'
+_macos_private_resolver_status() {
+  [[ -n "${DOTFILES_MACOS_RESOLVER_FILE:-}" ]] || return 0
+  if _macos_private_resolver_installed; then
+    printf '  private DNS resolver: installed\n'
   else
-    printf '  ladomum.com resolver: missing or drifted\n'
+    printf '  private DNS resolver: missing or drifted\n'
     printf '  next step: dotfiles update\n'
   fi
 }
@@ -4995,7 +4816,7 @@ _brew_pkg_installed() {
 
 _pkg_installed() {
   case "$(detect_os)" in
-    omarchy) pacman -Qq "$1" >/dev/null 2>&1 ;;
+    omarchy) pacman -T "$1" >/dev/null 2>&1 ;;
     debian|ubuntu) dpkg -s "$1" >/dev/null 2>&1 ;;
     macos) _brew_pkg_installed "$1" ;;
     *) return 0 ;;
@@ -5004,6 +4825,9 @@ _pkg_installed() {
 
 main() {
   local cmd="${1:-status}"; shift || true
+  if [[ "${1:-}" == "--dry-run" ]]; then
+    export GIT_OPTIONAL_LOCKS=0 HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_ANALYTICS=1
+  fi
   case "$cmd" in
     status) cmd_status "$@" ;;
     update) cmd_update "$@" ;;

@@ -1,6 +1,3 @@
-[user]
-	name = Franco
-	email = jfranco8@outlook.com
 [filter "lfs"]
 	clean = git-lfs clean -- %f
 	smudge = git-lfs smudge -- %f
@@ -19,7 +16,7 @@
   hyperlinks = true
 # Machine-local overrides, loaded last so they win. Untracked; git skips the
 # include silently when the file does not exist. On work servers set the work
-# identity there so the personal identity above never lands in work commits:
+# identity there to keep work and personal identity out of the public repository:
 #   git config --file ~/.gitconfig.local user.email "you@company.com"
 [include]
 	path = ~/.gitconfig.local

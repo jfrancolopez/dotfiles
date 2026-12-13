@@ -1,16 +1,12 @@
 # Omarchy (Arch) packages installed via pacman on top of global/pacman.txt.
 ca-certificates
-shellcheck
 atuin
 networkmanager
 tailscale
 pamixer
-power-profiles-daemon
-hypridle
 iw
 ghostty
 alacritty
-vivaldi
 firefox
 zoxide
 yazi
@@ -31,19 +27,3 @@ obsidian
 kdeconnect
 wl-clipboard
 libnotify
-
-# Shared libvirt/QEMU Windows VM and RDP workflow for Omarchy desktops.
-qemu-desktop
-libvirt
-virt-manager
-virt-viewer
-virt-install
-edk2-ovmf
-swtpm
-dnsmasq
-spice-vdagent
-spice-gtk
-freerdp
-remmina
-osinfo-db
-dmidecode

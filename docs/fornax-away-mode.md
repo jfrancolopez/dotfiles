@@ -135,7 +135,7 @@ Then verify from another machine before leaving:
 
 ```bash
 ssh fornax true
-curl http://100.98.153.75:11434/api/version
+curl http://192.0.2.16:11434/api/version
 opencode models ollama-fornax
 ```
 
@@ -143,7 +143,7 @@ Check GPU residency after starting the model you plan to use:
 
 ```bash
 opencode run -m ollama-fornax/qwen2.5-coder:14b "Say ready."
-OLLAMA_HOST=http://100.98.153.75:11434 ollama ps
+OLLAMA_HOST=http://192.0.2.16:11434 ollama ps
 nvidia-smi
 ```
 

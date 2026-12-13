@@ -53,7 +53,6 @@ print_diagnostics() {
     printf 'home: %s\n' "$HOME"
     printf 'pwd: %s\n' "$PWD"
     printf 'path: %s\n' "$PATH"
-    printf 'repo_url: %s\n' "$REPO_URL"
     printf 'dotfiles_dir: %s\n' "$DOTFILES_DIR"
     printf 'branch: %s\n' "$BRANCH"
     printf 'dry_run: %s\n' "$DRY_RUN"
@@ -100,7 +99,7 @@ print_diagnostics() {
     fi
     if [[ -d "$DOTFILES_DIR/.git" ]]; then
       printf '\ndotfiles git status:\n'
-      git -C "$DOTFILES_DIR" status --short --branch 2>/dev/null | sed 's/^/  /' || true
+      git --no-optional-locks -C "$DOTFILES_DIR" status --short --branch 2>/dev/null | sed 's/^/  /' || true
       printf '\ndotfiles HEAD:\n'
       git -C "$DOTFILES_DIR" log --oneline -1 2>/dev/null | sed 's/^/  /' || true
     else
@@ -317,8 +316,12 @@ install_bootstrap_prereqs() {
       [[ ${#missing[@]} -eq 0 ]] && return 0
       local pacman_install_args=(-S --needed)
       if ! pacman_sync_databases_exist; then
-        pacman_install_args=(-Syu --needed)
-        say "Pacman sync databases are missing; syncing before installing prerequisites"
+        if [[ $DRY_RUN -eq 1 ]]; then
+          warn "dry-run: missing pacman sync databases; run a full Omarchy update before installing prerequisites"
+          return 0
+        fi
+        die "Pacman sync databases are missing." \
+          "Run a full Omarchy update before installing bootstrap prerequisites."
       fi
       say "Installing bootstrap prerequisites with pacman: ${missing[*]}"
       if [[ $DRY_RUN -eq 1 ]]; then
@@ -574,14 +577,14 @@ run_bootstrap_repo_flow() {
 if [[ -d "$DOTFILES_DIR/.git" ]]; then
   say "Updating existing repo at $DOTFILES_DIR"
   if [[ $DRY_RUN -eq 1 ]]; then
-    git -C "$DOTFILES_DIR" fetch --dry-run || true
+    say "Dry-run: would fetch and fast-forward the existing checkout"
   else
     git -C "$DOTFILES_DIR" fetch --all --prune
   fi
 else
-  say "Cloning $REPO_URL -> $DOTFILES_DIR"
+  say "Cloning dotfiles -> $DOTFILES_DIR"
   if [[ $DRY_RUN -eq 1 ]]; then
-    warn "dry-run: would clone $REPO_URL to $DOTFILES_DIR"
+    warn "dry-run: would clone the configured repository to $DOTFILES_DIR"
   else
     if [[ -e "$DOTFILES_DIR" ]]; then
       die \
@@ -651,9 +654,7 @@ fi
 say "Running dotfiles update"
 if [[ $DRY_RUN -eq 1 ]]; then
   if [[ -x "$DOTFILES_DIR/scripts/dotfiles" ]]; then
-    if ! "$DOTFILES_DIR/scripts/dotfiles" update --dry-run; then
-      warn "dry-run: dotfiles update reported conflicts"
-    fi
+    "$DOTFILES_DIR/scripts/dotfiles" update --dry-run
   else
     warn "dry-run: repo checkout is not present, so dotfiles update cannot be simulated"
     warn "dry-run: would run $DOTFILES_DIR/scripts/dotfiles update --dry-run after clone"
@@ -735,6 +736,10 @@ reexec_with_modern_bash() {
 
 main() {
   require_minimal_target
+  if [[ "$(detect_bootstrap_os)" == omarchy ]]; then
+    # Existing Omarchy files need a reviewed merge before taking ownership.
+    export DOTFILES_STOW_CONFLICTS="${DOTFILES_STOW_CONFLICTS:-skip}"
+  fi
   install_bootstrap_prereqs
   reexec_with_modern_bash "$@"
   # Server-migration logic only: run the legacy rescue for --minimal runs or

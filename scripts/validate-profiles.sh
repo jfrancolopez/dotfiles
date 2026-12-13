@@ -11,7 +11,7 @@ package_items() {
 
 known_aur_package() {
   case "$1" in
-    paru-bin|brave-bin|espanso-wayland|zen-browser-bin) return 0 ;;
+    espanso-wayland) return 0 ;;
     *) return 1 ;;
   esac
 }
@@ -29,48 +29,6 @@ allowed_source_aur_package() {
 known_pacman_package() {
   case "$1" in
     git|stow|tmux|fzf|fd|ripgrep|jq|bat|eza|fastfetch|btop|htop|ncdu|git-delta|direnv|tldr|neovim|zsh|curl|bash|wget|nano|ca-certificates|shellcheck|atuin|networkmanager|tailscale|pamixer|power-profiles-daemon|hypridle|iw|ghostty|alacritty|vivaldi|firefox|zoxide|yazi|socat|restic|age|obsidian|kdeconnect|wl-clipboard|libnotify|ollama|ollama-cuda|pacman|base-devel) return 0 ;;
-    *) return 1 ;;
-  esac
-}
-
-paru_health_status() {
-  local path output lib first_line
-  path="$(command -v paru 2>/dev/null || true)"
-  if [[ -z "$path" ]]; then
-    printf 'missing\n'
-    return 1
-  fi
-  if output="$(paru --version 2>&1)"; then
-    printf 'ready\n'
-    return 0
-  fi
-  lib="$(printf '%s\n' "$output" | sed -n 's/.*\(libalpm\.so\.[^: ]*\).*/\1/p' | sed -n '1p')"
-  if [[ -n "$lib" ]]; then
-    printf 'broken: missing %s\n' "$lib"
-  else
-    first_line="$(printf '%s\n' "$output" | sed -n '1p')"
-    printf 'broken: %s\n' "${first_line:-paru --version failed}"
-  fi
-  return 2
-}
-
-aur_packages_declared() {
-  local f
-  for f in "$repo_dir"/packages/*/aur.txt; do
-    [[ -f "$f" ]] || continue
-    if [[ -n "$(package_items "$f")" ]]; then
-      return 0
-    fi
-  done
-  return 1
-}
-
-is_arch_validation_host() {
-  [[ -f /etc/os-release ]] || return 1
-  # shellcheck disable=SC1091
-  . /etc/os-release
-  case "${ID-}:${ID_LIKE-}" in
-    arch:*|*:*arch*) return 0 ;;
     *) return 1 ;;
   esac
 }
@@ -182,24 +140,6 @@ check_pacman_declarations() {
   done
 }
 
-check_aur_helper() {
-  if ! aur_packages_declared; then
-    printf 'ok no AUR packages declared\n'
-    return 0
-  fi
-  if is_arch_validation_host; then
-    local health
-    health="$(paru_health_status 2>/dev/null || true)"
-    case "$health" in
-      ready) printf 'ok paru AUR helper ready\n' ;;
-      missing) printf 'fail: AUR packages are declared but paru is missing\n' >&2; failed=1 ;;
-      broken:*) printf 'fail: paru installed but broken: %s\n' "${health#broken: }" >&2; failed=1 ;;
-    esac
-  else
-    printf 'ok AUR helper runtime check skipped on non-Arch validation host\n'
-  fi
-}
-
 check_bootstrap_prereqs_declared() {
   local prereq found
   for prereq in git stow zsh curl bash ca-certificates; do
@@ -249,8 +189,7 @@ fi
 for profile in profile-nox-omarchy profile-fornax-omarchy; do
   profile_lua="$repo_dir/stow/$profile/hyprland/.config/hypr/profile.lua"
   input_lua="$repo_dir/stow/$profile/hyprland/.config/hypr/input.lua"
-  if [[ -f "$profile_lua" ]] && grep -q 'vrr = 1' "$profile_lua" &&
-    grep -q 'powerprofilesctl set balanced' "$profile_lua" && grep -q 'exec hypridle' "$profile_lua"; then
+  if [[ -f "$profile_lua" ]] && grep -q 'vrr = 1' "$profile_lua"; then
     printf 'ok Omarchy 4 profile policy: %s\n' "$profile"
   else
     printf 'bad Omarchy 4 profile policy: %s\n' "$profile" >&2
@@ -299,10 +238,18 @@ check_forbidden_aur_packages
 check_package_duplicates
 check_pacman_aur_overlap
 check_pacman_declarations
-check_aur_helper
 check_bootstrap_prereqs_declared
 
-check_hypridle_timeouts profile-nox-omarchy 240,600,660,1800
+if grep -Eq 'powerprofilesctl|hypridle|stay-awake' "$repo_dir/stow/profile-nox-omarchy/hyprland/.config/hypr/profile.lua" ||
+  [[ -e "$repo_dir/stow/profile-nox-omarchy/hypridle/.config/hypr/hypridle.conf" ]]; then
+  printf 'bad NOX must allow Omarchy to manage idle and power\n' >&2
+  failed=1
+fi
+fornax_policy="$repo_dir/stow/profile-fornax-omarchy/hyprland/.config/hypr/profile.lua"
+if ! grep -q 'powerprofilesctl set balanced' "$fornax_policy" || ! grep -q 'exec hypridle' "$fornax_policy"; then
+  printf 'bad FORNAX workstation idle/power policy\n' >&2
+  failed=1
+fi
 check_hypridle_timeouts profile-fornax-omarchy 180,600,900,600,2100,3600,7200
 
 stale_profile="laptop-personal"

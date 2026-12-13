@@ -59,7 +59,7 @@ snapshot it reports:
 | Stow/config links | Clean | Shared and `lamac` layers resolve without conflicts. |
 | `duti` formula | Installed during this audit (`1.5.4_1`) | Declared in `packages/os-macos/brew.txt`; the missing-package drift is resolved. |
 | Tailscale system daemon | Running and matches Homebrew formula | Repaired during this audit using the current Homebrew `tailscaled`; `tailscale status` confirms the tailnet is connected. |
-| `ladomum.com` resolver | Installed and matches stowed source | Repaired during this audit; `/etc/resolver/ladomum.com` now points at `100.121.26.52`. |
+| `example.invalid` resolver | Installed and matches stowed source | Repaired during this audit; `/etc/resolver/example.invalid` now points at `192.0.2.13`. |
 | Just Press Record | Not currently installed | Declared in `mas.txt`; reinstall after signing in to the purchasing App Store account. |
 | App Store | Signed-in status not sufficient for every purchase | App Store ownership must be restored manually; `mas` cannot install iOS-only apps. |
 | Homebrew cask listing | Blocked by one untrusted tap entry | `brew list --cask --versions` currently refuses to enumerate because `macos-fuse-t/cask/fuse-t-sshfs` is untrusted. This inventory uses `/opt/homebrew/Caskroom` receipts plus app-bundle discovery; it does not automatically trust that tap. |

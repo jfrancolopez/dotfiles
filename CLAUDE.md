@@ -64,8 +64,9 @@ packages/os-<os>/<source>.txt
 packages/profile-<hostname>-<os>/<source>.txt
 ```
 
-For Omarchy, `pacman.txt` installs first with pacman and `aur.txt` installs
-second with paru. Do not put official repo packages in `aur.txt`. For
+For Omarchy, `pacman.txt` lists packages from configured signed repositories.
+`aur.txt` inventories optional packages for separate, reviewed installation.
+Do not put configured repository packages in `aur.txt`. For
 Debian/Ubuntu, use `apt.txt`. One package per line. Comments and blank lines
 are allowed.
 
@@ -82,13 +83,9 @@ Espanso is an explicit compatibility exception: the repackaged
 `espanso-wayland-bin` crashes in Arch's wxGTK at startup, so use the native
 source-built `espanso-wayland` package.
 
-Binary AUR helpers can still be incompatible with current Arch libraries. For
-example, `paru-bin` may lag pacman/libalpm and require an older `libalpm.so`.
-In that case, bootstrap must report the incompatibility honestly and build
-source `paru` as the fallback; never symlink libalpm, downgrade pacman, or switch
-to yay. AUR packages declared in this repo's active package lists are trusted
-inputs and may be installed non-interactively during bootstrap with paru
-`--noconfirm --skipreview`. Do not use that trusted mode for arbitrary user input.
+Bootstrap does not install an AUR helper or run a build. Use Omarchy's AUR
+menu and its existing Yay when an optional package is needed. Approve any
+source build separately.
 
 ## Commands
 

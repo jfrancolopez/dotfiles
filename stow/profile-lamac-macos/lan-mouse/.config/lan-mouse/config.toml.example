@@ -1,0 +1,3 @@
+# Copy to a private config.toml, then add peers in the Lan Mouse GUI.
+port = 4242
+release_bind = [

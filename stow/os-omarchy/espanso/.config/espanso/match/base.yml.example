@@ -1,0 +1,21 @@
+# Copy to a local base.yml. Keep private snippets out of this template.
+matches:
+  - trigger: :today
+    replace: '{{current_date}}'
+    vars:
+      - name: current_date
+        type: date
+        params:
+          format: '%Y-%m-%d'
+  - trigger: :now
+    replace: '{{current_time}}'
+    vars:
+      - name: current_time
+        type: date
+        params:
+          format: '%H:%M'
+  - trigger: '`v'
+    replace: '{{clipboard}}'
+    vars:
+      - name: clipboard
+        type: clipboard

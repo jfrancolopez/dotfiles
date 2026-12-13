@@ -11,3 +11,23 @@ lmstudio-bin
 
 # Local speech-to-text daemon and Omarchy settings/meetings plugin.
 voxtype-bin
+
+# Existing workstation tools and idle policy.
+shellcheck
+hypridle
+vivaldi
+
+# FORNAX libvirt/QEMU host and RDP tools.
+qemu-desktop
+libvirt
+virt-manager
+virt-viewer
+virt-install
+edk2-ovmf
+swtpm
+dnsmasq
+spice-gtk
+freerdp
+remmina
+osinfo-db
+dmidecode

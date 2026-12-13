@@ -251,7 +251,7 @@ trust this laptop yet. Example symptom:
 
 ```text
 ssh domum-core
-jfranco@100.121.26.52: Permission denied (publickey,password).
+jfranco@192.0.2.13: Permission denied (publickey,password).
 ```
 
 Keys and `authorized_keys` are local machine state. Never commit them to this
@@ -319,7 +319,7 @@ accept any current login method from this laptop:
 
 ```text
 /usr/bin/ssh-copy-id: INFO: 1 key(s) remain to be installed -- if you are prompted now it is to install the new keys
-jfranco@100.121.26.52: Permission denied (publickey,password).
+jfranco@192.0.2.13: Permission denied (publickey,password).
 ```
 
 If password login is disabled, use another machine that already has access:

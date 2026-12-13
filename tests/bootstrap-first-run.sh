@@ -23,7 +23,10 @@ while IFS= read -r -d '' tracked_file; do
   else
     git -C "$source_repo" rm -q --ignore-unmatch -- "$tracked_file"
   fi
-done < <(git -C "$repo_dir" ls-files -z)
+done < <(git -C "$repo_dir" ls-files -z --cached --others --exclude-standard)
+while IFS= read -r -d '' removed; do
+  git -C "$source_repo" rm -q --ignore-unmatch -- "$removed"
+done < <(git -C "$repo_dir" diff --cached --name-only --diff-filter=D -z)
 git -C "$source_repo" add -A
 if ! git -C "$source_repo" diff --cached --quiet; then
   git -C "$source_repo" \
@@ -54,7 +57,7 @@ cat >"$tmp_dir/bin/pacman" <<'EOF'
 set -euo pipefail
 state_dir="${PACMAN_MOCK_STATE:?}"
 case "${1:-}" in
-  -Qq)
+  -Qq|-T)
     [[ -e "$state_dir/${2:-}" ]]
     ;;
   -Q)
@@ -86,38 +89,7 @@ EOF
 
 cat >"$tmp_dir/bin/stow" <<'EOF'
 #!/usr/bin/env bash
-set -euo pipefail
-layer_dir=""
-pkg=""
-for arg in "$@"; do
-  case "$arg" in
-    --dir=*) layer_dir="${arg#--dir=}" ;;
-    espanso) pkg="$arg" ;;
-  esac
-done
-if [[ "$pkg" == "espanso" && "$layer_dir" == */stow/os-omarchy ]]; then
-  mkdir -p "$HOME/.config"
-  if [[ ! -e "$HOME/.config/espanso" && ! -L "$HOME/.config/espanso" ]]; then
-    ln -s "$layer_dir/espanso/.config/espanso" "$HOME/.config/espanso"
-  fi
-fi
 exit 0
-EOF
-
-cat >"$tmp_dir/bin/paru" <<'EOF'
-#!/usr/bin/env bash
-set -euo pipefail
-state_dir="${PACMAN_MOCK_STATE:?}"
-case "${1:-}" in
-  -S)
-    shift
-    for arg in "$@"; do
-      [[ "$arg" == --* ]] && continue
-      touch "$state_dir/$arg"
-    done
-    ;;
-  *) exit 0 ;;
-esac
 EOF
 
 cat >"$tmp_dir/bin/git" <<EOF
@@ -149,8 +121,8 @@ fi
 exec "\$real_git" "\$@"
 EOF
 
-chmod +x "$tmp_dir/bin/sudo" "$tmp_dir/bin/brew" "$tmp_dir/bin/pacman" "$tmp_dir/bin/stow" "$tmp_dir/bin/paru" "$tmp_dir/bin/git"
-touch "$tmp_dir/pacman-state/brave-bin" "$tmp_dir/pacman-state/zen-browser-bin"
+chmod +x "$tmp_dir/bin/sudo" "$tmp_dir/bin/brew" "$tmp_dir/bin/pacman" "$tmp_dir/bin/stow" "$tmp_dir/bin/git"
+touch "$tmp_dir/pacman-sync/core.db"
 
 for run in 1 2; do
   output_file="$tmp_dir/bootstrap-run-$run.out"
@@ -176,7 +148,6 @@ for run in 1 2; do
 
   if [[ $run -eq 1 ]]; then
     grep -Fq 'pacman prerequisite install returned: 1' "$output_file" || fail 'missing pacman nonzero checkpoint'
-    grep -Fq 'Pacman sync databases are missing; syncing before installing prerequisites' "$output_file" || fail 'missing pacman sync database checkpoint'
     grep -Fq 'bootstrap prerequisites present after pacman' "$output_file" || fail 'missing pacman package verification checkpoint'
     grep -Fq 'mock pacman: intentional nonzero after installing requested packages' "$output_file" || fail 'missing intentional pacman mock failure checkpoint'
     if grep -Fq 'bash: line 143: symlink: No such file or directory' "$output_file"; then
@@ -186,14 +157,13 @@ for run in 1 2; do
 
   [[ -d "$tmp_dir/home/dotfiles/.git" ]] || fail 'dotfiles repo was not cloned'
   [[ -L "$tmp_dir/home/.local/bin/dotfiles" ]] || fail 'dotfiles CLI was not linked'
-  [[ -L "$tmp_dir/home/.config/espanso" ]] || fail 'Espanso config directory was not stowed as a whole'
-  [[ "$(readlink -f "$tmp_dir/home/.config/espanso")" == "$(readlink -f "$tmp_dir/home/dotfiles/stow/os-omarchy/espanso/.config/espanso")" ]] ||
-    fail 'Espanso config directory does not resolve into the cloned repo'
+  [[ ! -L "$tmp_dir/home/.config/espanso" ]] || fail 'Espanso config must not be linked into Git'
+  grep -Fq 'Optional AUR packages deferred: espanso-wayland' "$output_file" || fail 'missing Espanso deferral'
   [[ -r "$tmp_dir/home/.oh-my-zsh/oh-my-zsh.sh" ]] || fail 'Oh My Zsh was not installed'
 done
 
 mkdir -p "$tmp_dir/success-home" "$tmp_dir/pacman-success-state" "$tmp_dir/pacman-success-sync"
-touch "$tmp_dir/pacman-success-state/brave-bin" "$tmp_dir/pacman-success-state/zen-browser-bin"
+touch "$tmp_dir/pacman-success-sync/core.db"
 success_output="$tmp_dir/bootstrap-success.out"
 printf '==> bootstrap first-run fixture pass pacman-success\n'
 if ! PATH="$tmp_dir/bin:$PATH" \
@@ -215,7 +185,6 @@ if [[ "${DOTFILES_FIXTURE_VERBOSE:-0}" == "1" ]]; then
   sed 's/^/  /' "$success_output"
 fi
 grep -Fq 'pacman prerequisite install returned: 0' "$success_output" || fail 'missing pacman success checkpoint'
-grep -Fq 'Pacman sync databases are missing; syncing before installing prerequisites' "$success_output" || fail 'missing pacman success sync database checkpoint'
 grep -Fq 'bootstrap prerequisites present after pacman' "$success_output" || fail 'missing pacman success verification checkpoint'
 [[ -d "$tmp_dir/success-home/dotfiles/.git" ]] || fail 'dotfiles repo was not cloned after pacman success'
 

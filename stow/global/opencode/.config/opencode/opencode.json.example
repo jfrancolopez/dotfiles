@@ -1,0 +1,14 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "share": "disabled",
+  "autoupdate": false,
+  "compaction": {
+    "auto": true,
+    "tail_turns": 12,
+    "reserved": 8192
+  },
+  "tool_output": {
+    "max_lines": 1200,
+    "max_bytes": 32768
+  }
+}

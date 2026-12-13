@@ -43,20 +43,18 @@ change, although display scale changes their perceived physical size.
 Both Fornax and Nox declare:
 
 - VRR enabled (`misc.vrr = 1`).
-- Balanced power profile after login.
 - Explicit tap-to-click and the previous touchpad settings.
-- The profile-specific Hypridle policy.
-- Omarchy shell idle disabled through its Stay Awake state so two idle engines
-  do not race.
 - Display-panel-compatible monitor variables.
 
 Fornax additionally keeps `altwin:swap_alt_win`; physical Alt acts as logical
 Super and physical Super acts as logical Alt.
+FORNAX also retains its balanced-at-login and OLED/Hypridle policy. NOX uses
+Omarchy's native power controls, idle and locking.
 
 ## Package Requirement
 
-`hypridle` is declared in `packages/os-omarchy/pacman.txt`. Run `dotfiles
-update` after upgrading a machine so the old profile idle policy becomes active.
+`hypridle` is declared only for FORNAX in
+`packages/profile-fornax-omarchy/pacman.txt`.
 
 ## Verification
 

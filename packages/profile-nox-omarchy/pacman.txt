@@ -1,3 +1,7 @@
 # nox (personal Lenovo T490) pacman packages, on top of global + os-omarchy.
 
-# Virtualization toolkit is shared in packages/os-omarchy/pacman.txt.
+# Run Windows in Docker on demand. Keep standalone RDP clients for other hosts.
+docker
+docker-compose
+freerdp
+remmina

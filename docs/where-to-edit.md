@@ -26,7 +26,7 @@ change true everywhere it should apply.
 | Espanso shared snippets/settings (all Omarchy machines) | `stow/os-omarchy/espanso/.config/espanso/` (see `docs/espanso.md`) |
 | FORNAX Voxtype config and user service | `stow/profile-fornax-omarchy/voxtype/.config/voxtype/` and `stow/profile-fornax-omarchy/voxtype/.config/systemd/user/` |
 | Custom Omarchy plugin snapshots | `stow/os-omarchy/omarchy/.config/omarchy/plugins/` |
-| OpenCode local LLM providers/models | `stow/global/opencode/.config/opencode/opencode.json` (see `docs/local-llm.md`) |
+| OpenCode local LLM providers/models | `~/.config/opencode/opencode.json` (private; see `docs/local-llm.md`) |
 | macOS first-time setup | `docs/macos-first-time-setup.md` |
 | macOS personal reference | `docs/macos-personal.md` |
 | macOS zprofile | `stow/os-macos/zsh/.zprofile` |
@@ -46,7 +46,7 @@ change true everywhere it should apply.
 | Add a Homebrew formula on all Macs | `packages/os-macos/brew.txt` |
 | Add a Homebrew cask on all Macs | `packages/os-macos/cask.txt` |
 | Add a package on one machine | `packages/profile-<hostname>-<os>/{pacman,aur}.txt` |
-| KVM sharing peers/positions (one machine) | `stow/profile-<hostname>-<os>/lan-mouse/.config/lan-mouse/config.toml` (see `docs/kvm-sharing.md`) |
+| KVM sharing peers/positions (one machine) | `~/.config/lan-mouse/config.toml` (private; see `docs/kvm-sharing.md`) |
 | Windows dual-boot detection helper | `stow/os-omarchy/scripts/.local/bin/omarchy-windows-boot-detect` (see `docs/omarchy-dualboot-windows.md`) |
 | Omarchy Dockurr Windows RDP tuning | `stow/os-omarchy/windows-dockurr/` (see `docs/omarchy-dockurr-windows.md`) |
 

@@ -32,28 +32,13 @@ assert_no_line() {
   fi
 }
 
-assert_not_contains '--batchinstall' "$repo_dir/scripts/lib/packages.sh"
-assert_not_contains 'Install paru with pacman?' "$repo_dir/scripts/lib/packages.sh"
-assert_not_contains 'Bootstrap paru from AUR with git and makepkg?' "$repo_dir/scripts/lib/packages.sh"
-assert_not_contains 'missing AUR package(s)?' "$repo_dir/scripts/dotfiles"
-assert_not_contains 'makepkg -si' "$repo_dir/scripts/lib/packages.sh"
-assert_contains 'This can take several minutes.' "$repo_dir/scripts/lib/packages.sh"
-assert_contains 'pacman_install_args=(-U --needed)' "$repo_dir/scripts/lib/packages.sh"
-assert_contains 'paru --version' "$repo_dir/scripts/lib/packages.sh"
-assert_contains 'sudo pacman -Rns --noconfirm paru-bin' "$repo_dir/scripts/lib/packages.sh"
-assert_contains 'paru_bin_known_incompatible' "$repo_dir/scripts/lib/packages.sh"
-assert_contains 'Prebuilt paru-bin is incompatible with current pacman/libalpm. Building paru from source is required this time.' "$repo_dir/scripts/lib/packages.sh"
-assert_contains 'paru-bin is installed but incompatible with the current pacman/libalpm' "$repo_dir/scripts/lib/packages.sh"
-assert_contains 'Prebuilt paru-bin is incompatible with this system. Building paru from source is required this time.' "$repo_dir/scripts/lib/packages.sh"
-assert_contains 'Installing cached source-built paru package' "$repo_dir/scripts/lib/packages.sh"
-assert_contains 'paru-debug-*|*.sig) continue' "$repo_dir/scripts/lib/packages.sh"
-assert_contains 'https://aur.archlinux.org/paru-bin.git' "$repo_dir/scripts/lib/packages.sh"
-assert_not_contains "OPTIONS='!debug'" "$repo_dir/scripts/lib/packages.sh"
-assert_not_contains '--noconfirm' "$repo_dir/scripts/bootstrap.sh"
-assert_contains '--noconfirm --skipreview' "$repo_dir/scripts/lib/packages.sh"
-assert_contains 'Using non-interactive trusted profile mode: --noconfirm --skipreview' "$repo_dir/scripts/dotfiles"
-assert_contains 'pacman_install_args=(-S --needed)' "$repo_dir/scripts/bootstrap.sh"
-assert_contains 'pacman_install_args=(-Syu --needed)' "$repo_dir/scripts/bootstrap.sh"
+assert_not_contains 'makepkg' "$repo_dir/scripts/lib/packages.sh"
+assert_not_contains 'paru' "$repo_dir/scripts/lib/packages.sh"
+assert_not_contains 'fetch --dry-run' "$repo_dir/scripts/bootstrap.sh"
+assert_not_contains 'fetch --dry-run' "$repo_dir/scripts/dotfiles"
+assert_not_contains '(-Syu ' "$repo_dir/scripts/bootstrap.sh"
+assert_contains 'Optional AUR packages deferred:' "$repo_dir/scripts/dotfiles"
+# shellcheck disable=SC2016
 assert_contains 'sudo pacman "${pacman_install_args[@]}"' "$repo_dir/scripts/bootstrap.sh"
 
 tmp="$(mktemp -d)"
@@ -75,7 +60,7 @@ mkdir -p \
 printf '%s\n' stow git >"$tmp/packages/global/pacman.txt"
 printf '%s\n' ca-certificates >"$tmp/packages/os-omarchy/pacman.txt"
 printf '%s\n' profile-pacman-package >"$tmp/packages/profile-test-omarchy/pacman.txt"
-printf '%s\n' zen-browser-bin >"$tmp/packages/os-omarchy/aur.txt"
+printf '%s\n' profile-browser-bin >"$tmp/packages/os-omarchy/aur.txt"
 printf '%s\n' profile-aur-package >"$tmp/packages/profile-test-omarchy/aur.txt"
 
 export DOTFILES_DIR="$tmp"
@@ -94,8 +79,8 @@ detect_hostname() { printf 'test\n'; }
 
 desired_pacman_packages | assert_line stow
 desired_pacman_packages | assert_line profile-pacman-package
-desired_pacman_packages | assert_no_line zen-browser-bin
-desired_aur_packages | assert_line zen-browser-bin
+desired_pacman_packages | assert_no_line profile-browser-bin
+desired_aur_packages | assert_line profile-browser-bin
 desired_aur_packages | assert_line profile-aur-package
 desired_aur_packages | assert_no_line stow
 
@@ -104,9 +89,9 @@ if validate_aur_package_names >/dev/null 2>&1; then
   fail 'forbidden AUR package stow was accepted'
 fi
 
-printf '%s\n' zen-browser-bin >"$tmp/packages/profile-test-omarchy/pacman.txt"
+printf '%s\n' espanso-wayland >"$tmp/packages/profile-test-omarchy/pacman.txt"
 if validate_pacman_package_names >/dev/null 2>&1; then
-  fail 'known AUR package zen-browser-bin was accepted in pacman.txt'
+  fail 'known AUR package espanso-wayland was accepted in pacman.txt'
 fi
 
 printf '%s\n' profile-aur-package >"$tmp/packages/profile-test-omarchy/aur.txt"

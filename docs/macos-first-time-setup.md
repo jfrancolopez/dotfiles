@@ -62,9 +62,9 @@ sudo "$(brew --prefix)/bin/tailscaled" install-system-daemon
 tailscale up
 ```
 
-`dotfiles update` also installs `/etc/resolver/ladomum.com` from the managed
-macOS resolver source. It requires sudo once and makes `*.ladomum.com` resolve
-through AdGuard on `domum-core` over Tailscale.
+To use a private DNS resolver, set `DOTFILES_MACOS_RESOLVER_FILE` in
+`~/.config/shell/env.local` to a local resolver file named after your private
+domain. `dotfiles update` can then install it under `/etc/resolver/` with sudo.
 
 Sync shell history:
 

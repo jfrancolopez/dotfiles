@@ -1,0 +1,4 @@
+# Copy this template to default.yml in the local Espanso config.
+# Alt+Space is already used by Omarchy dictation. This keeps Espanso's
+# searchable quick-insert palette on a distinct shortcut.
+search_shortcut: CTRL+ALT+SPACE

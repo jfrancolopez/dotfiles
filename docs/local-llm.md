@@ -1,26 +1,19 @@
 # Local LLM + OpenCode
 
-OpenCode uses Ollama inference hosts over Tailscale. Git is the source of truth:
-add hosts and models to the stowed OpenCode config, then run `dotfiles update`
-on each machine.
-
-Short answer: after the config is committed and pushed, every managed machine
-gets the same OpenCode model catalog on its next `dotfiles update`. OpenCode
-must be installed on that machine, `dotfiles apply` must successfully stow the
-config, and any already-running OpenCode session must be restarted because
-OpenCode reads config only at startup.
+OpenCode uses Ollama inference hosts over Tailscale. Keep real endpoints and
+provider settings in a private local OpenCode config. Transfer it to other
+machines privately. Restart running OpenCode sessions to load changes.
 
 This repo intentionally does not keep a project-level `opencode.jsonc` at the
 repo root. Project config merges with global config and can keep old providers
-visible, so the managed fleet catalog lives only in the global stow layer unless
-a specific project needs an override.
+visible, so check both locations when troubleshooting.
 
 ## Architecture
 
 ```text
 any managed machine
   opencode
-    -> ollama-fornax  http://100.98.153.75:11434/v1
+    -> ollama-fornax  http://192.0.2.16:11434/v1
     -> ollama-<future-host>  http://<tailscale-ip>:11434/v1
 ```
 
@@ -32,7 +25,7 @@ separate provider, and you choose the machine you know is online.
 Edit the fleet catalog here:
 
 ```text
-stow/global/opencode/.config/opencode/opencode.json
+~/.config/opencode/opencode.json
 ```
 
 Add a new Ollama host as a provider named `ollama-<hostname>`. The provider URL
@@ -46,11 +39,10 @@ dotfiles llm models
 opencode models ollama-fornax
 ```
 
-If `opencode models ollama-fornax` does not show the new model after a Git pull,
-quit and restart OpenCode. If the command itself does not see the provider, run:
+If an open session does not show the new model after you replace the private
+config, restart OpenCode. Verify the provider from the terminal:
 
 ```bash
-dotfiles apply
 opencode models ollama-fornax
 ```
 
@@ -120,20 +112,20 @@ Use this when you want to test a new model or permanently add one to the fleet.
 2. Test-pull it manually on the target inference host:
 
    ```bash
-   OLLAMA_HOST=http://100.98.153.75:11434 ollama pull <model>
-   OLLAMA_HOST=http://100.98.153.75:11434 ollama list
+   OLLAMA_HOST=http://192.0.2.16:11434 ollama pull <model>
+   OLLAMA_HOST=http://192.0.2.16:11434 ollama list
    ```
 
-3. Try a direct prompt before adding it to Git:
+3. Try a direct prompt before adding it to your private config:
 
    ```bash
-   OLLAMA_HOST=http://100.98.153.75:11434 ollama run <model> "Say ready in one sentence."
+   OLLAMA_HOST=http://192.0.2.16:11434 ollama run <model> "Say ready in one sentence."
    ```
 
 4. Add the model to the host provider in:
 
    ```text
-   stow/global/opencode/.config/opencode/opencode.json
+   ~/.config/opencode/opencode.json
    ```
 
    Example:
@@ -156,15 +148,14 @@ Use this when you want to test a new model or permanently add one to the fleet.
 5. Validate locally:
 
    ```bash
-   jq empty stow/global/opencode/.config/opencode/opencode.json
+   jq empty ~/.config/opencode/opencode.json
    dotfiles llm models
-   OPENCODE_CONFIG=stow/global/opencode/.config/opencode/opencode.json opencode models ollama-fornax
+   opencode models ollama-fornax
    ```
 
-6. Commit and push. On every other machine:
+6. Copy the config privately to other machines and verify:
 
    ```bash
-   dotfiles update
    opencode models ollama-fornax
    ```
 
@@ -180,7 +171,7 @@ change. This removes it from OpenCode's model picker after `dotfiles update`; it
 does not delete the local Ollama model files. Delete those manually on the host:
 
 ```bash
-OLLAMA_HOST=http://100.98.153.75:11434 ollama rm <model>
+OLLAMA_HOST=http://192.0.2.16:11434 ollama rm <model>
 ```
 
 ## Download Models
@@ -194,11 +185,11 @@ dotfiles llm sync
 Manual path for one model:
 
 ```bash
-OLLAMA_HOST=http://100.98.153.75:11434 ollama pull qwen2.5-coder:14b
+OLLAMA_HOST=http://192.0.2.16:11434 ollama pull qwen2.5-coder:14b
 ```
 
 The Ollama server version is what matters. If you run this from lamac with
-`OLLAMA_HOST=http://100.98.153.75:11434`, the pull happens on fornax and fornax's
+`OLLAMA_HOST=http://192.0.2.16:11434`, the pull happens on fornax and fornax's
 server must be new enough for the model manifest. This error means the inference
 host is too old, not that the client laptop is broken:
 
@@ -211,7 +202,7 @@ Check server and client versions:
 
 ```bash
 ollama --version
-curl http://100.98.153.75:11434/api/version
+curl http://192.0.2.16:11434/api/version
 ```
 
 On fornax, prefer the declared package path:
@@ -264,19 +255,19 @@ owned by the distro package. Remove the override when Arch catches up by deletin
 List installed models:
 
 ```bash
-OLLAMA_HOST=http://100.98.153.75:11434 ollama list
+OLLAMA_HOST=http://192.0.2.16:11434 ollama list
 ```
 
 List loaded models and GPU residency:
 
 ```bash
-OLLAMA_HOST=http://100.98.153.75:11434 ollama ps
+OLLAMA_HOST=http://192.0.2.16:11434 ollama ps
 ```
 
 Unload a model:
 
 ```bash
-OLLAMA_HOST=http://100.98.153.75:11434 ollama stop qwen2.5-coder:14b
+OLLAMA_HOST=http://192.0.2.16:11434 ollama stop qwen2.5-coder:14b
 ```
 
 ## Select Models In OpenCode
@@ -320,7 +311,7 @@ can differ by host capacity.
    tailscale ip -4
    ```
 
-3. Add a provider to `stow/global/opencode/.config/opencode/opencode.json`:
+3. Add a provider to `~/.config/opencode/opencode.json`:
 
    ```json
    "ollama-hostname": {
@@ -342,7 +333,7 @@ can differ by host capacity.
    }
    ```
 
-4. Commit and push the config.
+4. Copy the config to clients privately.
 
 5. On the new host:
 
@@ -453,8 +444,8 @@ machines and that Ollama is listening on the Tailscale IP rather than only
 
 Ollama has first-party desktop apps on macOS and Windows. They are useful for
 starting/stopping the local server, changing app settings, and manually testing
-models on that machine. For this dotfiles fleet workflow, keep Git as the source
-of truth for OpenCode providers and use CLI checks to verify the service.
+models on that machine. Keep provider settings in the private OpenCode config
+and use CLI checks to verify the service.
 
 On macOS with the Ollama app, environment variables such as `OLLAMA_HOST` and
 `OLLAMA_CONTEXT_LENGTH` are set with `launchctl setenv`, then the app must be
@@ -483,19 +474,19 @@ Ollama API reachability:
 
 ```bash
 dotfiles llm status
-curl http://100.98.153.75:11434/api/version
+curl http://192.0.2.16:11434/api/version
 ```
 
 Installed models:
 
 ```bash
-OLLAMA_HOST=http://100.98.153.75:11434 ollama list
+OLLAMA_HOST=http://192.0.2.16:11434 ollama list
 ```
 
 Loaded model, context, and GPU split:
 
 ```bash
-OLLAMA_HOST=http://100.98.153.75:11434 ollama ps
+OLLAMA_HOST=http://192.0.2.16:11434 ollama ps
 nvidia-smi          # NVIDIA hosts
 ```
 

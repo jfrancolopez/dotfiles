@@ -2,12 +2,11 @@
 set -euo pipefail
 
 repo_dir="$(git rev-parse --show-toplevel)"
-"$repo_dir/scripts/validate-bootstrap.sh"
 
 wallpaper_root="stow/global/wallpapers/.local/share/wallpapers/"
 max_wallpaper_bytes=$((8 * 1024 * 1024))
 
-while IFS= read -r path; do
+while IFS= read -r -d '' path; do
   [ -n "$path" ] || continue
   case "$path" in
     "$wallpaper_root"*) ;;
@@ -31,24 +30,18 @@ while IFS= read -r path; do
     printf 'err wallpaper exceeds 8 MB: %s (%s bytes)\n' "$path" "$size" >&2
     exit 1
   fi
-done <<EOF
-$(git diff --cached --name-only --diff-filter=ACMR)
-EOF
+done < <(git diff --cached --name-only --diff-filter=ACMRT -z)
 
-while IFS= read -r path; do
+while IFS= read -r -d '' path; do
   [ -n "$path" ] || continue
   case "$path" in
-    stow/*/.ssh/*)
-      if [ "${path##*/}" = "config" ]; then
-        continue
-      fi
-      printf 'err refusing to commit SSH material under stow: %s\n' "$path" >&2
-      printf '    only stow/**/.ssh/config is allowed; bypass intentionally with git commit --no-verify\n' >&2
-      exit 1
-      ;;
-    .local/share/atuin/*|.config/atuin/session|.config/atuin/key|.config/atuin/history.db|stow/*/*/.local/share/atuin/*|stow/*/*/.config/atuin/session|stow/*/*/.config/atuin/key|stow/*/*/.config/atuin/history.db)
-      printf 'err refusing to commit Atuin runtime state: %s\n' "$path" >&2
-      printf '    only stow/global/atuin/.config/atuin/config.toml is intended for Git\n' >&2
+    */.ssh/config|.ssh/config|.env.example|*/.env.example) ;;
+    */.ssh/*|.ssh/*|*/.local/share/atuin/*|.local/share/atuin/*|*/atuin/session|*/atuin/key|*/atuin/*.db*|\
+    */.tmp/*|.claude/settings.local.json|.repo/issue.txt|*.local|*.local.*|*/dotfiles/resolver/*|*/lan-mouse/config.toml|*/opencode/opencode.json|\
+    .env|*/.env|.env.*|*/.env.*|.bash_history*|*/.bash_history*|.zsh_history*|*/.zsh_history*|\
+    *.age|*.pem|*.key|*.p12|*.pfx|*/Cookies|*/'Login Data'|*/places.sqlite*|*/logins.json|*/key4.db|\
+    */espanso/match/*.yml|*/espanso/match/*.yaml|*/espanso/config/*.yml|*/espanso/config/*.yaml)
+      printf 'err refusing to commit local or sensitive data: %s\n' "$path" >&2
       exit 1
       ;;
   esac
@@ -58,20 +51,16 @@ while IFS= read -r path; do
     -$'\t'-$'\t'*) continue ;;
   esac
 
-  private_key_re='BEGIN (OPENSSH|RSA|EC|DSA) PRIVATE'
-  github_re='ghp'_'[A-Za-z0-9]{36}'
-  slack_re='xox''[bap]-'
-  aws_re='AK''IA[0-9A-Z]{16}'
-  age_re='age-secret-key''-1'
-  secret_re="$private_key_re KEY|$github_re|$slack_re|$aws_re|$age_re"
-  if git show ":$path" 2>/dev/null | grep -E -n "$secret_re" >/tmp/dotfiles-precommit-secrets.$$; then
+  private_key_re='^-----BEGIN ([A-Z0-9]+ )*PRIVATE KEY-----'
+  github_re='(gh[pousr]_|github_pat_)[A-Za-z0-9_]{30,}'
+  slack_re='xox[baprs]-[A-Za-z0-9-]{18,}'
+  aws_re='(AKIA|ASIA)[0-9A-Z]{16}'
+  age_re='AGE-SECRET-KEY-1[0-9A-Z]{50,}'
+  secret_re="$private_key_re|$github_re|$slack_re|$aws_re|$age_re"
+  if git show ":$path" 2>/dev/null | grep -Ein "$secret_re" >/dev/null; then
     printf 'err staged secret-like content in %s\n' "$path" >&2
-    sed 's/^/    /' /tmp/dotfiles-precommit-secrets.$$ >&2
-    rm -f /tmp/dotfiles-precommit-secrets.$$
-    printf '    bypass intentionally with git commit --no-verify\n' >&2
     exit 1
   fi
-  rm -f /tmp/dotfiles-precommit-secrets.$$
-done <<EOF
-$(git diff --cached --name-only --diff-filter=ACMR)
-EOF
+done < <(git diff --cached --name-only --diff-filter=ACMRT -z)
+
+"$repo_dir/scripts/validate-bootstrap.sh"

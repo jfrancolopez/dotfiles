@@ -1,0 +1,3 @@
+# Copy to a private config.toml, then add peers in the Lan Mouse GUI.
+release_bind = ["KeyLeftCtrl", "KeyLeftShift", "KeyLeftMeta", "KeyLeftAlt"]
+port = 4242

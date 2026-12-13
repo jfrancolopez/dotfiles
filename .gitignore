@@ -8,6 +8,42 @@
 !stow/**/.local/
 !stow/**/.local/**
 
+# Local data stays excluded even inside a Stow-managed .local tree.
+*.local
+*.local.*
+.env
+.env.*
+!.env.example
+.bash_history*
+.zsh_history*
+.sh_history*
+.python_history*
+.lesshst
+fish_history*
+.zhistory*
+history.db*
+**/atuin/session
+**/atuin/key
+**/atuin/records.db*
+**/atuin/atuin.db*
+**/.local/share/atuin/
+**/.local/state/atuin/
+**/.dotfiles-backup/
+.claude/settings.local.json
+/.repo/issue.txt
+**/Cookies
+**/Login Data
+**/places.sqlite*
+**/logins.json
+**/key4.db
+**/dotfiles/resolver/
+**/lan-mouse/config.toml
+**/opencode/opencode.json
+**/espanso/match/*.yml
+**/espanso/match/*.yaml
+**/espanso/config/*.yml
+**/espanso/config/*.yaml
+
 # Per-machine profile state
 .config/dotfiles/profile
 stow/global/neovim/.config/nvim/lazy-lock.json
@@ -30,12 +66,20 @@ stow/global/neovim/.config/nvim/lazy-lock.json
 
 # TLS/key material (e.g. lan-mouse.pem) must never be committed.
 *.pem
+*.key
+*.p12
+*.pfx
 
 # SSH key material must never be committed. Only the ssh client config is
 # trackable under any stow ssh package; keys, authorized_keys, and known_hosts
 # stay machine-local (legacy checkouts accumulated them untracked in-repo).
 stow/**/.ssh/*
 !stow/**/.ssh/config
+**/id_rsa*
+**/id_ed25519*
+**/id_ecdsa*
+**/authorized_keys*
+**/known_hosts*
 
 # Logs
 logs/

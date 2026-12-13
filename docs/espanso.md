@@ -1,55 +1,40 @@
 # Espanso on Omarchy
 
-All Omarchy machines use the same Espanso configuration, managed as real files
-in this repository:
+This repository provides public Espanso templates and a user service:
 
 ```text
-stow/os-omarchy/espanso/.config/espanso/config/default.yml
-stow/os-omarchy/espanso/.config/espanso/match/base.yml
+stow/os-omarchy/espanso/.config/espanso/config/default.yml.example
+stow/os-omarchy/espanso/.config/espanso/match/base.yml.example
 stow/os-omarchy/espanso-service/.config/systemd/user/espanso.service
 ```
 
-The shared package layer installs `espanso-wayland` from the AUR. This package
+Install `espanso-wayland` separately, after approving the source build. This package
 is built from source against Arch's libraries: the prebuilt
 `espanso-wayland-bin` package is a repackaged Debian binary and crashed in
 Arch's wxGTK during startup on this machine. The source build is documented as
 a package-policy exception in the validation allowlist.
 
-The Espanso GUI is installed from its upstream prebuilt Arch release package,
-not the unrelated source-built AUR package named `espanso-gui`. `dotfiles
-update` checks the latest stable GUI release and verifies its SHA-256 digest
-before installing or updating it. Its application launcher is provided by
-that package.
+The Espanso GUI is optional. If you use it, verify the upstream prebuilt Arch
+release separately; `dotfiles update` does not install or upgrade the GUI.
 
 ## Edit and sync snippets
 
 Open **Espanso GUI** from the app launcher (or run `espanso-gui`). It edits the
-same YAML files Espanso uses; the GUI does not maintain a separate database.
-Stow links the entire `~/.config/espanso` directory to the repo, so saving a
-new match, creating a new YAML file, or changing text in the GUI writes directly
-to `~/dotfiles`. `dotfiles apply` is not needed after editing.
-If you already have local Espanso files on a machine, use the Stow conflict
-wizard to back them up or adopt them; extra files must be moved into the
-repository folder before the whole-directory link can be created.
+same YAML files Espanso uses. Keep a real `~/.config/espanso` directory so GUI
+edits stay private. If an older Stow setup linked the entire directory, copy
+its contents to a private directory **before** updating the checkout, then
+replace the directory link with that private copy. Never adopt those files
+into the repository.
+
+For a new setup, copy `default.yml.example` to `config/default.yml` and
+`base.yml.example` to `match/base.yml` under the real Espanso config directory.
 
 The GUI appears as **Espanso GUI** in the app launcher. Espanso does not provide
 a working Linux tray/menubar icon; use **Ctrl+Alt+Space** for its quick-insert
 search palette. The GUI's **Ctrl+F** searches matches across the configuration.
 
-To sync a change to the other machines:
-
-1. On the machine where you edited, review `git status`, then add, commit, and
-   push the changed Espanso file(s) to the dotfiles repo.
-2. On each other machine, run `dotfiles update` to pull and apply the change.
-
-Git does not auto-commit or push GUI edits. Commit before moving between
-machines; simultaneous edits to the same YAML file need to be resolved like
-other Git changes.
-
-For hand-editing, put shared matches in
-`stow/os-omarchy/espanso/.config/espanso/match/`. Espanso watches config changes
-and reloads them automatically. The starter `base.yml` includes date/time,
-clipboard, and text snippets.
+To share a generic snippet publicly, review it and edit the public
+`base.yml.example` explicitly. Use a private backup for personal snippets.
 
 ## Start and search
 

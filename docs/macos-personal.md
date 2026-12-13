@@ -114,16 +114,15 @@ Until that migration runs, expect the App Store client to resurrect its
 VPN profile and on-demand rules; `Tailscale down` stops tailnet traffic
 (engine down) but macOS keeps the extension process alive.
 
-### ladomum.com DNS
+### Private DNS
 
-`dotfiles update` installs a macOS resolver at `/etc/resolver/ladomum.com`
-from the stowed source in `stow/os-macos/resolver/`. This sends
-`*.ladomum.com` lookups directly to AdGuard on `domum-core` over Tailscale
-(`100.121.26.52`) so browsers do not depend on Tailscale repeatedly repairing
-split DNS in macOS.
+Set `DOTFILES_MACOS_RESOLVER_FILE` in `~/.config/shell/env.local` to a private
+resolver file named for your DNS domain. `dotfiles update` can install it under
+`/etc/resolver/` with sudo. The resolver sends lookups for that domain directly
+to your private DNS server over Tailscale.
 
 This works both at home and away as long as Tailscale is connected. If
-Tailscale is down, `*.ladomum.com` names will not resolve on macOS until
+Tailscale is down, `*.example.invalid` names will not resolve on macOS until
 Tailscale is brought back up or the resolver is removed.
 
 ## AI Tooling

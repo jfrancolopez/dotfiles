@@ -16,13 +16,13 @@ fingerprints are authorized in both directions.
   waynergy + Synergy 1 setup and its raw keycode remapping.
 - All traffic is DTLS-encrypted with per-machine TLS certificates; peers are
   authorized by certificate fingerprint (no open input port).
-- Plain TOML config that stows per machine profile.
+- A private TOML config per machine; the profile provides an example.
 
 ## Where Things Live
 
 | Piece | Path |
 | --- | --- |
-| Peer config (per machine) | `stow/profile-<host>-<os>/lan-mouse/.config/lan-mouse/config.toml` |
+| Peer config (per machine) | `~/.config/lan-mouse/config.toml` (private; copy the profile's `.example` on a new machine) |
 | Omarchy user service | `stow/os-omarchy/lan-mouse/.config/systemd/user/lan-mouse.service` |
 | macOS LaunchAgent | `stow/os-macos/launchagents/.../com.dotfiles.lanmouse.plist` |
 | Omarchy binary (dotfiles-pinned) | `~/.local/share/dotfiles/bin/lan-mouse` |
@@ -58,7 +58,7 @@ Git.
 
 Current state: both Omarchy profiles already authorize `lamac`. The Omarchy
 machines' fingerprints must be added to
-`stow/profile-lamac-macos/lan-mouse/.config/lan-mouse/config.toml` after their
+`~/.config/lan-mouse/config.toml` on LAMAC after their
 first `dotfiles update` — until then the Mac ignores them by design.
 
 ## Moving Between Sites
@@ -96,9 +96,9 @@ warning. Two strategies, combinable:
 - The bundle also ships a menu-bar GUI (open `/Applications/Lan Mouse.app`).
   Stop the managed daemon first or the port is taken:
   `launchctl bootout gui/$(id -u)/com.dotfiles.lanmouse`; re-enable with
-  `dotfiles update`. The GUI saves through the stow symlink and REWRITES the
-  repo config (comments stripped), so after a GUI session review `git diff`
-  and commit or checkout the file. Prefer editing the TOML directly.
+  `dotfiles update`. The GUI writes the private config on that machine. If
+  upgrading from the old Stow layout, save the old config and replace the
+  link with a regular file before updating the checkout.
 - Upgrades are pinned: bump `_LANMOUSE_VERSION` and ALL `_LANMOUSE_SHA256_*`
   checksums in `scripts/dotfiles`, then `dotfiles update` on every peer —
   versions must match across machines (protocol compatibility).

@@ -118,11 +118,31 @@ official binary packages, then maintained AUR `*-bin` packages. Source builds
 (including `*-git`) are last-resort only and must be explicitly allowed in
 validation.
 
-A binary AUR helper can still lag current Arch libraries: bootstrap tries
-`paru-bin` first and falls back to source-built `paru` when the binary is
-linked against an unavailable pacman/libalpm. Declared repo AUR packages are
-trusted bootstrap inputs and install with paru `--noconfirm --skipreview` when
-`DOTFILES_ASSUME_YES=1` is active.
+Omarchy bootstrap installs only configured repository packages. It lists
+optional AUR packages without installing an AUR helper or building software.
+Use Omarchy's AUR menu for reviewed installs and approve source builds
+separately. Use Omarchy's native browser installer for Zen or Brave.
+
+## Public and private settings
+
+This repository ships portable defaults and examples. Keep real values in
+private files outside the checkout:
+
+| Data | Private location |
+|---|---|
+| SSH aliases, addresses and usernames | `~/.ssh/config.local` |
+| Git identity | `~/.gitconfig.local` |
+| Tailscale trusted networks | `~/.config/dotfiles/tailscale-networks.local` |
+| Lan Mouse peer addresses and fingerprints | `~/.config/lan-mouse/config.toml` |
+| OpenCode endpoints and provider settings | `~/.config/opencode/opencode.json` |
+| macOS private resolver | Set `DOTFILES_MACOS_RESOLVER_FILE` in local shell environment to a private resolver file named for the DNS domain |
+| Espanso snippets and GUI state | A real `~/.config/espanso/` directory; see [Espanso setup](espanso.md) |
+
+Before updating an existing checkout, copy any of these settings that still
+live in Git or through Stow symlinks to private files. Save the contents
+**before** replacing an old symlink. The public examples do not supply
+addresses, fingerprints, secrets, or command history. Do not point history
+files, the Atuin state directory, or browser profiles into the repo.
 
 On Debian/Ubuntu, package lists stay stock-repo-only; anything needing a
 third-party apt repo is a per-machine profile opt-in.
