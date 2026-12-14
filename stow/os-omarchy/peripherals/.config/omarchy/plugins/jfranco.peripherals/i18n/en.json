@@ -1,8 +1,10 @@
 {
   "title": "Peripheral services",
-  "checking": "Checking %1…",
-  "unavailable": "%1 is not installed",
-  "failed": "%1 failed — retry",
-  "start": "Start %1",
-  "stop": "Stop %1"
+  "subtitle": "Turn on only when needed",
+  "checking": "Checking…",
+  "unavailable": "Not installed",
+  "failed": "Could not change state — tap to retry",
+  "running": "On · running",
+  "stopped": "Off · stopped",
+  "empty": "No services configured"
 }

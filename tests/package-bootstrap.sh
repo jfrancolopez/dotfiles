@@ -148,6 +148,21 @@ if command -v stow >/dev/null 2>&1; then
       fail 'shared Omarchy widget did not replace the obsolete NOX symlink'
     [[ -L "$widget_link" && "$(readlink -f "$widget_link")" == "$shared_widget" ]] ||
       fail 'shared Omarchy widget was not linked after migration'
+
+    profile_shell="$tmp/stow/profile-test-omarchy/omarchy/.config/omarchy/shell.json"
+    old_shared_shell="$tmp/stow/os-omarchy/omarchy/.config/omarchy/shell.json"
+    shell_link="$HOME/.config/omarchy/shell.json"
+    mkdir -p "$(dirname "$profile_shell")" "$(dirname "$shell_link")"
+    printf '%s\n' 'profile shell config' >"$profile_shell"
+    ln -s "$old_shared_shell" "$shell_link"
+    output="$(stow_one_package profile-test-omarchy omarchy --no --verbose)" ||
+      fail 'dry run rejected the obsolete shared shell config symlink'
+    [[ -L "$shell_link" && "$output" == *'WOULD MIGRATE: obsolete shared shell config link'* ]] ||
+      fail 'dry run changed or failed to report the obsolete shared shell config symlink'
+    stow_one_package profile-test-omarchy omarchy ||
+      fail 'profile shell config did not replace the obsolete shared symlink'
+    [[ -L "$shell_link" && "$(readlink -f "$shell_link")" == "$profile_shell" ]] ||
+      fail 'profile shell config was not linked after migration'
   )
 fi
 

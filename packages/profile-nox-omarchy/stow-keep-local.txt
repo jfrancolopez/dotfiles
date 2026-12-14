@@ -17,7 +17,6 @@
 .config/libvirt/libvirt.conf
 .config/nvim
 .config/omarchy/branding
-.config/omarchy/shell.json
 .config/tmux/tmux.conf
 .config/xdg-terminals.list
 .local/bin/omarchy-display-text-size

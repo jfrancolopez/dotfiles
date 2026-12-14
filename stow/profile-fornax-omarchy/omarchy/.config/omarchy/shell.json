@@ -18,6 +18,9 @@
           "id": "omarchy.indicators"
         },
         {
+          "id": "jfranco.peripherals"
+        },
+        {
           "format": "MMM d h:mm AP",
           "formatAlt": "d MMMM 'W'ww yyyy",
           "id": "omarchy.clock",
@@ -95,6 +98,9 @@
       "tourSeen": true,
       "openAs": "panel",
       "unlock": "fade"
+    },
+    {
+      "id": "ehlxr.quickswitch"
     }
   ],
   "version": 1

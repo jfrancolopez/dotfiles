@@ -91,7 +91,7 @@ stow_one_package() {
   shift 2 || true
   local dir="$DOTFILES_DIR/stow/$layer" action backup_root keep keep_file pattern output
   local rel target stale_source target_resolved stale_resolved
-  local conflicts=() kept_paths=() migrated_paths=() stow_args=(--no-folding)
+  local conflicts=() kept_paths=() migrated_paths=() legacy_shell_paths=() stow_args=(--no-folding)
   keep_file="$DOTFILES_DIR/packages/${stow_profile:-$(active_profile)}/stow-keep-local.txt"
   if [[ -r "$keep_file" ]]; then
     while IFS= read -r keep; do
@@ -134,6 +134,27 @@ stow_one_package() {
       fi
     done
   fi
+  # Shell layouts used to be stowed from the shared Omarchy layer. They are
+  # now profile-owned so each machine can preserve its own bar while sharing
+  # the same managed clock, launcher, and plugin settings. Retire only the
+  # dangling link to that exact old source.
+  if [[ "$pkg" == "omarchy" && "$layer" == profile-*-omarchy ]]; then
+    rel=".config/omarchy/shell.json"
+    target="$HOME/$rel"
+    stale_source="$DOTFILES_DIR/stow/os-omarchy/omarchy/$rel"
+    if [[ -L "$target" && ! -e "$stale_source" ]]; then
+      target_resolved="$(realpath -m -- "$target")"
+      stale_resolved="$(realpath -m -- "$stale_source")"
+      if [[ "$target_resolved" == "$stale_resolved" ]]; then
+        legacy_shell_paths+=("$rel")
+        # shellcheck disable=SC2001
+        pattern="$(sed 's/[][\\.^$*+?(){}|]/\\&/g' <<<"$rel")"
+        if [[ " $* " == *" --no "* ]]; then
+          stow_args+=("--ignore=^${pattern}$")
+        fi
+      fi
+    fi
+  fi
   if [[ " $* " == *" --no "* ]]; then
     if ! output="$(stow "${stow_args[@]}" --dir="$dir" --target="$HOME" "$@" "$pkg" 2>&1)"; then
       printf '%s\n' "$output" >&2
@@ -144,10 +165,13 @@ stow_one_package() {
     for rel in "${migrated_paths[@]}"; do
       printf 'WOULD MIGRATE: obsolete NOX-only symlink %s to the shared Omarchy layer\n' "$rel"
     done
+    for rel in "${legacy_shell_paths[@]}"; do
+      printf 'WOULD MIGRATE: obsolete shared shell config link %s to the profile layer\n' "$rel"
+    done
     return 0
   fi
 
-  mapfile -t conflicts < <(stow_package_conflicts "$layer" "$pkg" "${kept_paths[@]}" "${migrated_paths[@]}")
+  mapfile -t conflicts < <(stow_package_conflicts "$layer" "$pkg" "${kept_paths[@]}" "${migrated_paths[@]}" "${legacy_shell_paths[@]}")
   if [[ "${#conflicts[@]}" -gt 0 ]]; then
     action="$(stow_conflict_choice "$layer" "$pkg" "${conflicts[@]}")"
     case "$action" in
@@ -159,6 +183,7 @@ stow_one_package() {
       adopt)
         warn "adopting existing files into repo for $layer/$pkg"
         for rel in "${migrated_paths[@]}"; do rm -- "$HOME/$rel"; done
+        for rel in "${legacy_shell_paths[@]}"; do rm -- "$HOME/$rel"; done
         stow "${stow_args[@]}" --dir="$dir" --target="$HOME" --adopt "$@" "$pkg"
         return $?
         ;;
@@ -169,9 +194,13 @@ stow_one_package() {
   fi
 
   for rel in "${migrated_paths[@]}"; do rm -- "$HOME/$rel"; done
+  for rel in "${legacy_shell_paths[@]}"; do rm -- "$HOME/$rel"; done
   if stow "${stow_args[@]}" --dir="$dir" --target="$HOME" "$@" "$pkg"; then
     if [[ ${#migrated_paths[@]} -gt 0 ]]; then
       ok "migrated NOX peripheral links to the shared Omarchy layer"
+    fi
+    if [[ ${#legacy_shell_paths[@]} -gt 0 ]]; then
+      ok "migrated Omarchy shell config link to the host profile"
     fi
     return 0
   fi

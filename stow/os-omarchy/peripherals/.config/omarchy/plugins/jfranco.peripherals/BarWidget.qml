@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 
 BarWidget {
@@ -16,6 +17,8 @@ BarWidget {
     { name: "Lan Mouse", unit: "lan-mouse.service" }
   ]
   readonly property string home: Quickshell.env("HOME") || ""
+  readonly property color foreground: root.bar && root.bar.barForeground !== undefined
+    ? root.bar.barForeground : Commons.Color.foreground
 
   function close() { popupOpen = false }
 
@@ -67,17 +70,34 @@ BarWidget {
     bar: root.bar
     owner: root
     open: root.popupOpen
-    contentWidth: fittedContentWidth(Style.space(240))
+    contentWidth: fittedContentWidth(Style.space(280))
     contentHeight: popup.fittedContentHeight(rows.implicitHeight)
 
     Column {
       id: rows
       width: parent.width
-      spacing: Style.space(4)
+      spacing: Style.space(8)
+
+      Text {
+        text: strings.t("title")
+        color: root.foreground
+        font.family: Style.font.family
+        font.pixelSize: Style.font.subtitle
+        font.bold: true
+        width: parent.width
+      }
+
+      Text {
+        text: strings.t("subtitle")
+        color: Qt.darker(root.foreground, 1.5)
+        font.family: Style.font.family
+        font.pixelSize: Style.font.caption
+        width: parent.width
+      }
 
       Repeater {
         model: root.services
-        delegate: Button {
+        delegate: Toggle {
           id: control
           required property var modelData
           readonly property string serviceName: modelData.name
@@ -85,17 +105,21 @@ BarWidget {
           readonly property string safeName: serviceName.replace(/[&<>\r\n\t]/g, " ").trim()
           property bool available: false
           property bool runningService: false
-          property bool checked: false
+          property bool stateLoaded: false
           property bool failed: false
+          property bool busy: false
           width: rows.width
-          text: failed ? strings.t("failed").arg(safeName)
-                : !checked ? strings.t("checking").arg(safeName)
-                : !available ? strings.t("unavailable").arg(safeName)
-                : strings.t(runningService ? "stop" : "start").arg(safeName)
-          enabled: checked && available && !toggleProcess.running && !activeProcess.running && !loadProcess.running
+          label: safeName
+          description: failed ? strings.t("failed")
+                      : !stateLoaded ? strings.t("checking")
+                      : !available ? strings.t("unavailable")
+                      : strings.t(runningService ? "running" : "stopped")
+          checked: available && runningService
+          enabled: stateLoaded && available && !busy && !loadProcess.running && !activeProcess.running
           Component.onCompleted: if (root.popupOpen) loadProcess.running = true
           onClicked: {
             failed = false
+            busy = true
             toggleProcess.command = ["systemctl", "--user", runningService ? "stop" : "start", serviceUnit]
             toggleProcess.running = true
           }
@@ -105,7 +129,7 @@ BarWidget {
             function onPopupOpenChanged() {
               if (root.popupOpen) {
                 control.available = false
-                control.checked = false
+                control.stateLoaded = false
                 control.failed = false
                 loadProcess.running = true
               }
@@ -121,7 +145,8 @@ BarWidget {
               if (control.available) {
                 activeProcess.running = true
               } else {
-                control.checked = true
+                control.runningService = false
+                control.stateLoaded = true
               }
             }
           }
@@ -131,7 +156,8 @@ BarWidget {
             command: ["systemctl", "--user", "is-active", "--quiet", control.serviceUnit]
             onExited: function(code) {
               control.runningService = code === 0
-              control.checked = true
+              control.stateLoaded = true
+              control.busy = false
             }
           }
 
@@ -140,9 +166,19 @@ BarWidget {
             onExited: function(code) {
               control.failed = code !== 0
               if (code === 0) activeProcess.running = true
+              else control.busy = false
             }
           }
         }
+      }
+
+      Text {
+        visible: root.services.length === 0
+        text: strings.t("empty")
+        color: Qt.darker(root.foreground, 1.5)
+        font.family: Style.font.family
+        font.pixelSize: Style.font.body
+        width: parent.width
       }
     }
   }

@@ -242,11 +242,43 @@ fi
 
 if [[ -f "$repo_dir/stow/os-omarchy/peripherals/.config/omarchy/plugins/jfranco.peripherals/BarWidget.qml" ]] &&
   [[ -f "$repo_dir/stow/os-omarchy/peripherals/.config/omarchy/peripheral-services.json" ]] &&
-  [[ ! -f "$repo_dir/stow/profile-nox-omarchy/peripherals/.config/omarchy/plugins/jfranco.peripherals/BarWidget.qml" ]]; then
+  [[ ! -f "$repo_dir/stow/profile-nox-omarchy/peripherals/.config/omarchy/plugins/jfranco.peripherals/BarWidget.qml" ]] &&
+  grep -Fq 'Toggle {' "$repo_dir/stow/os-omarchy/peripherals/.config/omarchy/plugins/jfranco.peripherals/BarWidget.qml"; then
   printf 'ok peripheral-services widget and service list are shared across Omarchy\n'
 else
-  printf 'bad peripheral-services widget must live in the shared Omarchy layer\n' >&2
+  printf 'bad peripheral-services widget must be shared and use on/off switches\n' >&2
   failed=1
+fi
+
+for profile in profile-fornax-omarchy profile-nox-omarchy; do
+  shell_config="$repo_dir/stow/$profile/omarchy/.config/omarchy/shell.json"
+  if [[ -f "$shell_config" ]] &&
+    jq -e '
+      any(.bar.layout[][]?; .id == "jfranco.peripherals") and
+      any(.bar.layout[][]?; .id == "evindor.keystroke") and
+      any(.plugins[]?; .id == "ehlxr.quickswitch") and
+      any(.bar.layout[][]?; .id == "omarchy.clock" and
+        .format == "MMM d h:mm AP" and (.formatAlt | startswith("d MMMM")))
+    ' "$shell_config" >/dev/null; then
+    printf 'ok %s tracks its Fornax clock, launcher, switcher, and peripheral widget\n' "$profile"
+  else
+    printf 'bad %s is missing managed Omarchy shell preferences\n' "$profile" >&2
+    failed=1
+  fi
+done
+
+if [[ -e "$repo_dir/stow/os-omarchy/omarchy/.config/omarchy/shell.json" ]]; then
+  printf 'bad Omarchy shell.json must be host-profile-owned\n' >&2
+  failed=1
+fi
+
+wallpaper_refresh="$(sed -n '/^refresh_after_apply()/,/^refresh_desktop_caches()/p' "$repo_dir/scripts/dotfiles")"
+if ! grep -Fq "configure_wallpaper_rotation \"\$dry\"" <<<"$wallpaper_refresh" ||
+  grep -Fq 'profile-nox-omarchy' <<<"$wallpaper_refresh"; then
+  printf 'bad wallpaper rotation is still skipped on NOX\n' >&2
+  failed=1
+else
+  printf 'ok wallpaper rotation is configured on every Omarchy profile\n'
 fi
 
 if grep -RqsE 'hyprctl dispatch [a-z]' "$repo_dir/stow/os-omarchy/scripts/bin"; then

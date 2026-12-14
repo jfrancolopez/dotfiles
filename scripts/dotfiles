@@ -539,9 +539,7 @@ refresh_after_apply() {
   info "Refreshing changed configuration"
 
   refresh_systemd_daemons "$dry"
-  if [[ "$(active_profile)" != "profile-nox-omarchy" ]]; then
-    configure_wallpaper_rotation "$dry"
-  fi
+  configure_wallpaper_rotation "$dry"
   refresh_desktop_caches "$dry"
   refresh_shell_caches "$dry"
 
