@@ -25,7 +25,7 @@ change true everywhere it should apply.
 | Neovim | `stow/global/neovim/.config/nvim/` |
 | Espanso shared snippets/settings (all Omarchy machines) | `stow/os-omarchy/espanso/.config/espanso/` (see `docs/espanso.md`) |
 | FORNAX Voxtype config and user service | `stow/profile-fornax-omarchy/voxtype/.config/voxtype/` and `stow/profile-fornax-omarchy/voxtype/.config/systemd/user/` |
-| Custom Omarchy plugin snapshots | `stow/os-omarchy/omarchy/.config/omarchy/plugins/` |
+| Custom and pinned Omarchy plugin snapshots | `stow/os-omarchy/omarchy/.config/omarchy/plugins/` (OmaStats pin: `crmne/omastats` v1.9.2) |
 | OpenCode local LLM providers/models | `~/.config/opencode/opencode.json` (private; see `docs/local-llm.md`) |
 | macOS first-time setup | `docs/macos-first-time-setup.md` |
 | macOS personal reference | `docs/macos-personal.md` |

@@ -91,7 +91,7 @@ stow_one_package() {
   shift 2 || true
   local dir="$DOTFILES_DIR/stow/$layer" action backup_root keep keep_file pattern output
   local rel target stale_source target_resolved stale_resolved
-  local conflicts=() kept_paths=() migrated_paths=() legacy_shell_paths=() stow_args=(--no-folding)
+  local conflicts=() kept_paths=() migrated_paths=() legacy_shell_paths=() retired_stats_candidates=() retired_stats_paths=() stow_args=(--no-folding)
   keep_file="$DOTFILES_DIR/packages/${stow_profile:-$(active_profile)}/stow-keep-local.txt"
   if [[ -r "$keep_file" ]]; then
     while IFS= read -r keep; do
@@ -155,6 +155,31 @@ stow_one_package() {
       fi
     fi
   fi
+  # Retire only links left behind by the removed custom system-stats widget.
+  # They must still resolve to the exact old source paths; never remove a
+  # user's replacement or an unrelated plugin file at the same destination.
+  case "$layer/$pkg" in
+    os-omarchy/omarchy)
+      retired_stats_candidates=(
+        .config/omarchy/plugins/jfranco.system-stats/BarWidget.qml
+        .config/omarchy/plugins/jfranco.system-stats/manifest.json
+      )
+      ;;
+    os-omarchy/scripts)
+      retired_stats_candidates=(.local/bin/dotfiles-system-stats)
+      ;;
+  esac
+  for rel in "${retired_stats_candidates[@]}"; do
+    target="$HOME/$rel"
+    stale_source="$DOTFILES_DIR/stow/$layer/$pkg/$rel"
+    if [[ -L "$target" && ! -e "$stale_source" ]]; then
+      target_resolved="$(realpath -m -- "$target")"
+      stale_resolved="$(realpath -m -- "$stale_source")"
+      if [[ "$target_resolved" == "$stale_resolved" ]]; then
+        retired_stats_paths+=("$rel")
+      fi
+    fi
+  done
   if [[ " $* " == *" --no "* ]]; then
     if ! output="$(stow "${stow_args[@]}" --dir="$dir" --target="$HOME" "$@" "$pkg" 2>&1)"; then
       printf '%s\n' "$output" >&2
@@ -167,6 +192,9 @@ stow_one_package() {
     done
     for rel in "${legacy_shell_paths[@]}"; do
       printf 'WOULD MIGRATE: obsolete shared shell config link %s to the profile layer\n' "$rel"
+    done
+    for rel in "${retired_stats_paths[@]}"; do
+      printf 'WOULD RETIRE: obsolete system-stats symlink %s\n' "$rel"
     done
     return 0
   fi
@@ -195,12 +223,16 @@ stow_one_package() {
 
   for rel in "${migrated_paths[@]}"; do rm -- "$HOME/$rel"; done
   for rel in "${legacy_shell_paths[@]}"; do rm -- "$HOME/$rel"; done
+  for rel in "${retired_stats_paths[@]}"; do rm -- "$HOME/$rel"; done
   if stow "${stow_args[@]}" --dir="$dir" --target="$HOME" "$@" "$pkg"; then
     if [[ ${#migrated_paths[@]} -gt 0 ]]; then
       ok "migrated NOX peripheral links to the shared Omarchy layer"
     fi
     if [[ ${#legacy_shell_paths[@]} -gt 0 ]]; then
       ok "migrated Omarchy shell config link to the host profile"
+    fi
+    if [[ ${#retired_stats_paths[@]} -gt 0 ]]; then
+      ok "retired obsolete system-stats links from $layer/$pkg"
     fi
     return 0
   fi

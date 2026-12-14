@@ -163,6 +163,36 @@ if command -v stow >/dev/null 2>&1; then
       fail 'profile shell config did not replace the obsolete shared symlink'
     [[ -L "$shell_link" && "$(readlink -f "$shell_link")" == "$profile_shell" ]] ||
       fail 'profile shell config was not linked after migration'
+
+    stats_package="$tmp/stow/os-omarchy/omarchy"
+    stats_manifest="$stats_package/.config/omarchy/plugins/crmne.omastats/manifest.json"
+    retired_widget_source="$stats_package/.config/omarchy/plugins/jfranco.system-stats/BarWidget.qml"
+    retired_widget_target="$HOME/.config/omarchy/plugins/jfranco.system-stats/BarWidget.qml"
+    mkdir -p "$(dirname "$stats_manifest")" "$(dirname "$retired_widget_target")"
+    printf '%s\n' '{"id":"crmne.omastats"}' >"$stats_manifest"
+    ln -s "$retired_widget_source" "$retired_widget_target"
+    output="$(stow_one_package os-omarchy omarchy --no --verbose)" ||
+      fail 'dry run rejected the obsolete system-stats widget symlink'
+    [[ -L "$retired_widget_target" && "$output" == *'WOULD RETIRE: obsolete system-stats symlink'* ]] ||
+      fail 'dry run changed or failed to report the obsolete system-stats widget symlink'
+    stow_one_package os-omarchy omarchy ||
+      fail 'OmaStats package did not retire the old system-stats widget symlink'
+    [[ ! -L "$retired_widget_target" && -L "$HOME/.config/omarchy/plugins/crmne.omastats/manifest.json" ]] ||
+      fail 'old system-stats widget remained or OmaStats was not linked'
+
+    retired_stats_script="$HOME/.local/bin/dotfiles-system-stats"
+    retired_stats_source="$tmp/stow/os-omarchy/scripts/.local/bin/dotfiles-system-stats"
+    mkdir -p "$HOME/.local/bin" "$tmp/stow/os-omarchy/scripts/.local/bin"
+    printf '%s\n' '#!/usr/bin/env bash' >"$tmp/stow/os-omarchy/scripts/.local/bin/dotfiles-placeholder"
+    ln -s "$retired_stats_source" "$retired_stats_script"
+    output="$(stow_one_package os-omarchy scripts --no --verbose)" ||
+      fail 'dry run rejected the obsolete system-stats command symlink'
+    [[ -L "$retired_stats_script" && "$output" == *'WOULD RETIRE: obsolete system-stats symlink'* ]] ||
+      fail 'dry run changed or failed to report the obsolete system-stats command symlink'
+    stow_one_package os-omarchy scripts ||
+      fail 'scripts package did not retire the obsolete system-stats command symlink'
+    [[ ! -L "$retired_stats_script" && -L "$HOME/.local/bin/dotfiles-placeholder" ]] ||
+      fail 'obsolete system-stats command remained or the scripts package was not applied'
   )
 fi
 

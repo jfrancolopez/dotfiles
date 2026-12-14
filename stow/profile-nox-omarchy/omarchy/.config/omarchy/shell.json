@@ -70,6 +70,14 @@
           "id": "omarchy.agents"
         },
         {
+          "barLabels": "inline",
+          "barSensors": "cpu",
+          "id": "crmne.omastats",
+          "modules": "cpu,memory,sensors",
+          "publicIp": false,
+          "refreshSeconds": 1
+        },
+        {
           "id": "omarchy.bluetooth"
         },
         {
@@ -109,6 +117,9 @@
   "plugins": [
     {
       "id": "ehlxr.quickswitch"
+    },
+    {
+      "id": "crmne.omastats"
     },
     {
       "id": "io.voxtype.settings"

@@ -28,7 +28,7 @@ allowed_source_aur_package() {
 
 known_pacman_package() {
   case "$1" in
-    git|stow|tmux|fzf|fd|ripgrep|jq|bat|eza|fastfetch|btop|htop|ncdu|git-delta|direnv|tldr|neovim|zsh|curl|bash|wget|nano|ca-certificates|shellcheck|atuin|networkmanager|tailscale|pamixer|power-profiles-daemon|hypridle|iw|ghostty|alacritty|vivaldi|firefox|zoxide|yazi|socat|restic|age|obsidian|kdeconnect|wl-clipboard|libnotify|ollama|ollama-cuda|pacman|base-devel) return 0 ;;
+    git|stow|tmux|fzf|fd|ripgrep|jq|bat|eza|fastfetch|btop|htop|ncdu|git-delta|direnv|tldr|neovim|zsh|curl|bash|wget|nano|ca-certificates|shellcheck|atuin|networkmanager|tailscale|pamixer|power-profiles-daemon|hypridle|iw|ghostty|alacritty|vivaldi|firefox|brave-bin|zoxide|yazi|socat|restic|age|obsidian|kdeconnect|wl-clipboard|libnotify|ollama|ollama-cuda|pacman|base-devel) return 0 ;;
     *) return 1 ;;
   esac
 }
@@ -206,13 +206,31 @@ for profile in profile-nox-omarchy profile-fornax-omarchy; do
   fi
   if [[ "$profile" == "profile-nox-omarchy" ]]; then
     if grep -q 'altwin:swap_alt_win' "$input_lua"; then
-      printf 'ok NOX-only Alt/Super swap\n'
+      if grep -Fq 'name = "at-translated-set-2-keyboard"' "$input_lua" &&
+        grep -Fq 'kb_options = base_kb_options' "$input_lua" &&
+        awk '/^hl.device\(\{/{device=1} device && /kb_options = built_in_kb_options/{found=1} END{exit !found}' "$input_lua" &&
+        ! sed -n '/^hl.config({/,/^})/p' "$input_lua" | grep -q 'altwin:swap_alt_win'; then
+        printf 'ok NOX Alt/Super swap is limited to its physical keyboard\n'
+      else
+        printf 'bad NOX Alt/Super swap must not affect virtual keyboards\n' >&2
+        failed=1
+      fi
     else
       printf 'bad NOX Alt/Super swap missing from %s\n' "$input_lua" >&2
       failed=1
     fi
   fi
 done
+
+nox_profile_lua="$repo_dir/stow/profile-nox-omarchy/hyprland/.config/hypr/profile.lua"
+if grep -Fq 'brave-bin' "$repo_dir/packages/profile-nox-omarchy/pacman.txt" &&
+  grep -Fq 'o.rebind("ALT + B", "Brave", "uwsm-app -- brave")' "$nox_profile_lua" &&
+  grep -Fq 'Reset input stack' "$nox_profile_lua"; then
+  printf 'ok NOX Brave package/shortcut and Fornax input-reset shortcut\n'
+else
+  printf 'bad NOX is missing Brave or the Fornax input-reset shortcut\n' >&2
+  failed=1
+fi
 
 fornax_monitor="$repo_dir/stow/profile-fornax-omarchy/hyprland/.config/hypr/monitors.lua"
 if grep -q '^local omarchy_monitor_scale = ' "$fornax_monitor" &&
@@ -266,6 +284,37 @@ for profile in profile-fornax-omarchy profile-nox-omarchy; do
     failed=1
   fi
 done
+
+stats_plugin="$repo_dir/stow/os-omarchy/omarchy/.config/omarchy/plugins/crmne.omastats"
+if [[ -f "$stats_plugin/manifest.json" ]] &&
+  jq -e '.id == "crmne.omastats" and .version == "1.9.2"' "$stats_plugin/manifest.json" >/dev/null &&
+  [[ ! -e "$repo_dir/stow/os-omarchy/omarchy/.config/omarchy/plugins/jfranco.system-stats" ]] &&
+  [[ ! -e "$repo_dir/stow/os-omarchy/scripts/.local/bin/dotfiles-system-stats" ]] &&
+  ! grep -RqsF 'jfranco.system-stats' "$repo_dir/stow/profile-fornax-omarchy"; then
+  if (cd "$stats_plugin" && sha256sum --check --strict bin/omastats-sampler.sha256 bin/omastats-sampler-aarch64.sha256 >/dev/null); then
+    printf 'ok pinned OmaStats v1.9.2 snapshot and bundled binary checksums\n'
+  else
+    printf 'bad OmaStats bundled sampler checksum\n' >&2
+    failed=1
+  fi
+else
+  printf 'bad old system-stats widget remains or OmaStats snapshot is missing\n' >&2
+  failed=1
+fi
+
+nox_shell="$repo_dir/stow/profile-nox-omarchy/omarchy/.config/omarchy/shell.json"
+if jq -e '
+  any(.bar.layout[][]?; .id == "crmne.omastats" and
+    .modules == "cpu,memory,sensors" and .barSensors == "cpu" and
+    .barLabels == "inline" and .publicIp == false) and
+  any(.plugins[]?; .id == "crmne.omastats")
+' "$nox_shell" >/dev/null &&
+  ! grep -Fq 'jfranco.system-stats' "$repo_dir/stow/profile-fornax-omarchy/omarchy/.config/omarchy/shell.json"; then
+  printf 'ok NOX uses OmaStats for CPU, memory, and CPU temperature; Fornax old stats removed\n'
+else
+  printf 'bad NOX OmaStats bar config or Fornax stats removal\n' >&2
+  failed=1
+fi
 
 if [[ -e "$repo_dir/stow/os-omarchy/omarchy/.config/omarchy/shell.json" ]]; then
   printf 'bad Omarchy shell.json must be host-profile-owned\n' >&2

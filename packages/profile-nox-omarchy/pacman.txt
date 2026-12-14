@@ -5,3 +5,6 @@ docker
 docker-compose
 freerdp
 remmina
+
+# Binary Brave browser from Omarchy's signed package repository.
+brave-bin

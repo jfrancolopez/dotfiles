@@ -9,6 +9,7 @@ and macOS profiles do not load this layer.
 ```text
 stow/os-omarchy/hyprland/.config/hypr/bindings.lua
 stow/profile-fornax-omarchy/hyprland/.config/hypr/input.lua
+stow/profile-nox-omarchy/hyprland/.config/hypr/dotfiles/nox-input.lua
 ```
 
 On Fornax, only the built-in
@@ -18,6 +19,11 @@ positions. On the built-in keyboard, physical Alt acts as Hyprland `SUPER` and
 physical Super/Windows acts as Hyprland `ALT`. Important Command-style
 shortcuts are bound to both logical `SUPER` and logical `ALT` where practical,
 so either physical key works for copy/paste.
+NOX applies the same swap only to its built-in `at-translated-set-2-keyboard`;
+external and virtual keyboards keep Omarchy's normal mapping. Do not make this
+a global `input.kb_options` override: Hyprland's virtual keyboard forwards
+shortcuts such as Super+A, and swapping that device can break terminal
+shortcuts.
 
 Omarchy 4 Lua bindings must use symbolic keys such as `1`, `grave`, `equal`,
 and `minus`. In Omarchy 4.0.0, `code:N` entries register with a blank key and
@@ -94,6 +100,7 @@ The Shift variants move the focused window and follow it:
 | `Super+V` / `Alt+V` | Omarchy universal paste / swapped-modifier alias |
 | `Super+W` / `Alt+W` | Passed to the focused application (browser/app tab close) |
 | `Super+Q` / `Alt+Q` | Close the focused window with Hyprland's native global dispatcher |
+| `Super+Shift+Escape` | Reset the input stack (cancel dictation, clear submaps, restart Fcitx5) |
 | `Ctrl+Super+Q` | Lock the screen, matching macOS Control+Command+Q |
 | `Ctrl+W` | Passed to the focused application (including Windows RDP) |
 | `Ctrl+Shift+W` | Fallback close for the focused window or application tab |
