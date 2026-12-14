@@ -189,6 +189,9 @@ fi
 for profile in profile-nox-omarchy profile-fornax-omarchy; do
   profile_lua="$repo_dir/stow/$profile/hyprland/.config/hypr/profile.lua"
   input_lua="$repo_dir/stow/$profile/hyprland/.config/hypr/input.lua"
+  if [[ "$profile" == "profile-nox-omarchy" ]]; then
+    input_lua="$repo_dir/stow/$profile/hyprland/.config/hypr/dotfiles/nox-input.lua"
+  fi
   if [[ -f "$profile_lua" ]] && grep -q 'vrr = 1' "$profile_lua"; then
     printf 'ok Omarchy 4 profile policy: %s\n' "$profile"
   else
@@ -201,6 +204,14 @@ for profile in profile-nox-omarchy profile-fornax-omarchy; do
     printf 'bad explicit tap-to-click: %s\n' "$profile" >&2
     failed=1
   fi
+  if [[ "$profile" == "profile-nox-omarchy" ]]; then
+    if grep -q 'altwin:swap_alt_win' "$input_lua"; then
+      printf 'ok NOX-only Alt/Super swap\n'
+    else
+      printf 'bad NOX Alt/Super swap missing from %s\n' "$input_lua" >&2
+      failed=1
+    fi
+  fi
 done
 
 fornax_monitor="$repo_dir/stow/profile-fornax-omarchy/hyprland/.config/hypr/monitors.lua"
@@ -212,12 +223,30 @@ else
   failed=1
 fi
 
-omarchy_bindings="$repo_dir/stow/os-omarchy/hyprland/.config/hypr/bindings.lua"
+omarchy_bindings="$repo_dir/stow/os-omarchy/hyprland/.config/hypr/dotfiles/bindings.lua"
 if grep -q 'bind_exec(.*code:' "$omarchy_bindings"; then
   printf 'bad Omarchy 4 Lua binding uses nonfunctional code:N key in %s\n' "$omarchy_bindings" >&2
   failed=1
 else
   printf 'ok Omarchy 4 Lua bindings use symbolic keys\n'
+fi
+
+if grep -Fq 'unbind("ALT + SPACE")' "$omarchy_bindings" &&
+  grep -Fq 'unbind("SUPER + CTRL + X")' "$omarchy_bindings" &&
+  grep -Fq 'bind_exec("ALT + grave", "Toggle dictation"' "$omarchy_bindings"; then
+  printf 'ok shared dictation shortcut is Alt+grave\n'
+else
+  printf 'bad shared dictation shortcut is not Alt+grave\n' >&2
+  failed=1
+fi
+
+if [[ -f "$repo_dir/stow/os-omarchy/peripherals/.config/omarchy/plugins/jfranco.peripherals/BarWidget.qml" ]] &&
+  [[ -f "$repo_dir/stow/os-omarchy/peripherals/.config/omarchy/peripheral-services.json" ]] &&
+  [[ ! -f "$repo_dir/stow/profile-nox-omarchy/peripherals/.config/omarchy/plugins/jfranco.peripherals/BarWidget.qml" ]]; then
+  printf 'ok peripheral-services widget and service list are shared across Omarchy\n'
+else
+  printf 'bad peripheral-services widget must live in the shared Omarchy layer\n' >&2
+  failed=1
 fi
 
 if grep -RqsE 'hyprctl dispatch [a-z]' "$repo_dir/stow/os-omarchy/scripts/bin"; then

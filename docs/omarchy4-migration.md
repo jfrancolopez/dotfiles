@@ -56,6 +56,32 @@ Omarchy's native power controls, idle and locking.
 `hypridle` is declared only for FORNAX in
 `packages/profile-fornax-omarchy/pacman.txt`.
 
+## NOX: native files and personal overlays
+
+`packages/profile-nox-omarchy/stow-keep-local.txt` lists paths that Stow
+leaves with the local Omarchy installation. This includes mutable settings
+like the monitor layout and shell bar config. For a fresh NOX setup, after
+applying dotfiles, load the personal Lua modules once from the regular user
+file `~/.config/hypr/hyprland.lua`. Add these lines after the native user
+modules and before `require("default.hypr.toggles")`:
+
+```lua
+require("default.hypr.require_optional").module("hypr.dotfiles.bindings")
+require("default.hypr.require_optional").module("hypr.dotfiles.looknfeel")
+require("default.hypr.require_optional").module("hypr.dotfiles.autostart")
+```
+
+Check the result with `hyprctl reload` and `hyprctl configerrors`.
+`dotfiles update --dry-run` is the compact plan; add `--verbose` to list links.
+Use `dotfiles update --local` to install and apply from a checkout with
+uncommitted changes, without pulling. The shared **Peripheral services**
+button beside the clock starts Lan Mouse and KDE Connect on demand; both
+remain stopped and do not autostart until selected. Add more user services by adding
+their display name and `.service` unit to
+`~/.config/omarchy/peripheral-services.json`. In Ghostty, keep the native theme
+and include `~/.config/ghostty/personal-keybindings.conf` from the local Ghostty
+config.
+
 ## Verification
 
 ```bash

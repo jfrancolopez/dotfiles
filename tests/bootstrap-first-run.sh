@@ -158,7 +158,7 @@ for run in 1 2; do
   [[ -d "$tmp_dir/home/dotfiles/.git" ]] || fail 'dotfiles repo was not cloned'
   [[ -L "$tmp_dir/home/.local/bin/dotfiles" ]] || fail 'dotfiles CLI was not linked'
   [[ ! -L "$tmp_dir/home/.config/espanso" ]] || fail 'Espanso config must not be linked into Git'
-  grep -Fq 'Optional AUR packages deferred: espanso-wayland' "$output_file" || fail 'missing Espanso deferral'
+  grep -Fq 'Optional AUR packages (separate install): espanso-wayland' "$output_file" || fail 'missing Espanso deferral'
   [[ -r "$tmp_dir/home/.oh-my-zsh/oh-my-zsh.sh" ]] || fail 'Oh My Zsh was not installed'
 done
 

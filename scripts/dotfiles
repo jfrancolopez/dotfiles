@@ -50,9 +50,12 @@ Usage:
   dotfiles status            One dashboard: machine, repo, layers, package drift,
                              sync tools, recovery pack.
   dotfiles update            Pull, re-stow all layers, install missing packages.
-  dotfiles update --dry-run  Show what update would do, change nothing.
+  dotfiles update --local    Install and apply from the current checkout; skip Git pull.
+  dotfiles update --dry-run [--verbose]
+                             Show the plan; --verbose lists individual links.
   dotfiles apply             Re-stow layers only (after editing configs).
-  dotfiles apply --dry-run   Show what stow would do, change nothing.
+  dotfiles apply --dry-run [--verbose]
+                             Show the plan; --verbose lists individual links.
   dotfiles doctor            Lightweight bootstrap health checks.
   dotfiles commands list     List discoverable shortcuts, aliases, layouts, commands.
   dotfiles commands search   Search discoverable dotfiles entries.
@@ -79,7 +82,10 @@ EOF
 # --- apply ---------------------------------------------------------------
 cmd_apply() {
   local extra=()
-  [[ "${1:-}" == "--dry-run" ]] && extra=(--no --verbose)
+  if [[ "${1:-}" == "--dry-run" ]]; then
+    extra=(--no)
+    if [[ "${2:-}" == "--verbose" ]]; then extra+=(--verbose); fi
+  fi
   info "machine: $(detect_hostname) ($(detect_os)); profile: $(active_profile)"
   if [[ ${#extra[@]} -gt 0 ]]; then
     apply_all_layers "${extra[@]}" || return 1
@@ -431,7 +437,7 @@ install_missing_omarchy_packages() {
     _pkg_installed "$p" || missing_aur+=("$p")
   done < <(desired_aur_packages)
   if [[ ${#missing_aur[@]} -gt 0 ]]; then
-    warn "Optional AUR packages deferred: ${missing_aur[*]}"
+    info "Optional AUR packages (separate install): ${missing_aur[*]}"
     dim "  Review and install separately via Omarchy’s AUR menu; a source build may be required."
   else
     ok "all declared AUR packages satisfied"
@@ -439,17 +445,30 @@ install_missing_omarchy_packages() {
 }
 
 cmd_update() {
-  local dry=0
+  local dry=0 local_only=0 arg
   local stow_failed=0
-  [[ "${1:-}" == "--dry-run" ]] && dry=1
+  local stow_plan=(--no)
+  for arg in "$@"; do
+    case "$arg" in
+      --dry-run) dry=1 ;;
+      --local) local_only=1 ;;
+      --verbose) stow_plan+=(--verbose) ;;
+      *) err "unknown update option: $arg"; return 2 ;;
+    esac
+  done
 
   info "Update plan for $(detect_hostname) ($(detect_os)); profile: $(active_profile):"
-  if [[ "$(detect_os)" == "omarchy" ]]; then
-    printf '  1. git pull --ff-only\n  2. install repository packages and report optional AUR packages\n  3. re-stow layers (conflict wizard)\n  4. targeted desktop/system refreshes\n'
-  elif [[ "$(detect_os)" == "macos" ]]; then
-    printf '  1. git pull --ff-only\n  2. install brew formulae\n  3. install brew casks + App Store apps\n  4. re-stow layers (conflict wizard; never silently overwritten)\n  5. targeted refreshes\n'
+  if [[ $local_only -eq 1 ]]; then
+    printf '  1. use the current checkout without a Git pull\n'
   else
-    printf '  1. git pull --ff-only\n  2. install missing packages\n  3. re-stow layers (conflict wizard; never silently overwritten)\n  4. targeted system refreshes\n'
+    printf '  1. git pull --ff-only\n'
+  fi
+  if [[ "$(detect_os)" == "omarchy" ]]; then
+    printf '  2. install repository packages and report optional AUR packages\n  3. re-stow layers (conflict wizard)\n  4. targeted desktop/system refreshes\n'
+  elif [[ "$(detect_os)" == "macos" ]]; then
+    printf '  2. install brew formulae\n  3. install brew casks + App Store apps\n  4. re-stow layers (conflict wizard; never silently overwritten)\n  5. targeted refreshes\n'
+  else
+    printf '  2. install missing packages\n  3. re-stow layers (conflict wizard; never silently overwritten)\n  4. targeted system refreshes\n'
   fi
   if [[ $dry -eq 1 ]]; then
     dim "(dry-run: nothing will change)"
@@ -458,17 +477,20 @@ cmd_update() {
   fi
 
   # 1. pull
-  info "Pulling repo"
-  if [[ $dry -eq 1 ]]; then
+  if [[ $local_only -eq 1 ]]; then
+    info "Using the local checkout (skipping Git pull)"
+  elif [[ $dry -eq 1 ]]; then
+    info "Pulling repo"
     dim "  would fast-forward from the configured remote (no network check)"
   else
+    info "Pulling repo"
     if ! update_repo_safely; then
       return 1
     fi
-    if [[ "$(detect_os)" == "omarchy" && "${DOTFILES_STOW_CONFLICTS:-}" == "skip" ]]; then
-      info "Checking Stow targets before installing profile packages"
-      apply_all_layers --no || return 1
-    fi
+  fi
+  if [[ $dry -eq 0 && "$(detect_os)" == "omarchy" && "${DOTFILES_STOW_CONFLICTS:-}" == "skip" ]]; then
+    info "Checking Stow targets before installing profile packages"
+    apply_all_layers --no || return 1
   fi
 
   # 2. packages before stow; fresh bootstrap needs stow installed first.
@@ -484,19 +506,17 @@ cmd_update() {
   # 3. re-stow with friendly conflict handling.
   info "Re-stowing layers"
   if [[ $dry -eq 1 ]]; then
-    if ! apply_all_layers --no --verbose; then
+    if ! apply_all_layers "${stow_plan[@]}"; then
       stow_failed=1
-      warn "stow reported conflicts; package check will still run"
     fi
   else
     if ! apply_all_layers --restow; then
       stow_failed=1
-      warn "stow reported conflicts; package check will still run"
     fi
   fi
 
   if [[ $stow_failed -eq 1 ]]; then
-    warn "update completed with stow conflicts"
+    warn "Stow has conflicts; refresh steps were skipped"
     return 1
   fi
 
@@ -519,7 +539,9 @@ refresh_after_apply() {
   info "Refreshing changed configuration"
 
   refresh_systemd_daemons "$dry"
-  configure_wallpaper_rotation "$dry"
+  if [[ "$(active_profile)" != "profile-nox-omarchy" ]]; then
+    configure_wallpaper_rotation "$dry"
+  fi
   refresh_desktop_caches "$dry"
   refresh_shell_caches "$dry"
 
@@ -629,6 +651,9 @@ refresh_omarchy_session() {
       hyprctl configerrors || true
     fi
   fi
+  # NOX keeps the native shell and portals. Stowing personal Lua modules
+  # should not interrupt notifications, clipboard, or running screen shares.
+  [[ "$(active_profile)" != "profile-nox-omarchy" ]] || return 0
 
   if command -v omarchy >/dev/null 2>&1 && pgrep -x quickshell >/dev/null 2>&1; then
     run_refresh_cmd "$dry" "Omarchy shell restarted" omarchy restart shell || true
@@ -683,11 +708,10 @@ configure_declared_services() {
   fi
   [[ "$(detect_os)" == "omarchy" ]] || return 0
   configure_omarchy_espanso "$dry" || true
-  if [[ "$(active_profile)" != "profile-nox-omarchy" ]]; then
-    configure_omarchy_lanmouse "$dry" || true
-    configure_omarchy_kdeconnect "$dry" || true
-  fi
+  configure_omarchy_lanmouse "$dry" || true
+  configure_omarchy_kdeconnect "$dry" || true
   configure_omarchy_clipboard_notify "$dry" || true
+  configure_omarchy_peripheral_widget "$dry" || true
   configure_omarchy_llm_host "$dry" || true
   [[ "$(active_profile)" != "profile-nox-omarchy" ]] || return 0
   package_declared tailscale || return 0
@@ -711,12 +735,9 @@ configure_declared_services() {
 configure_omarchy_espanso() {
   local dry="$1"
   package_declared espanso-wayland || return 0
+  [[ -x /usr/bin/espanso ]] || return 0
   if [[ "$dry" -eq 1 ]]; then
     dim "  would enable/restart the stowed espanso.service user unit"
-    return 0
-  fi
-  if [[ ! -x /usr/bin/espanso ]]; then
-    warn "Espanso is optional and not installed; see docs/espanso.md for separate setup"
     return 0
   fi
   if ! systemd_user_ready; then
@@ -741,47 +762,27 @@ configure_omarchy_espanso() {
   fi
 }
 
-# Lan Mouse peers (docs/kvm-sharing.md): the user unit ships in the
-# os-omarchy stow layer, but only machines whose profile stows a peer config
-# get the binary installed and the service enabled, so unpaired machines stay
-# silent. The binary is the pinned upstream release, NOT the pacman package:
+# Lan Mouse peers (docs/kvm-sharing.md): the shared user unit is controlled
+# from the Omarchy bar widget. Install the pinned upstream release, NOT the
+# pacman package, but do not enable/start the service automatically:
 # Omarchy's package snapshot can lag on a pre-DTLS protocol version that
 # cannot interoperate with 0.11+ peers, and peers must match.
 configure_omarchy_lanmouse() {
   local dry="$1"
-  [[ -e "$HOME/.config/lan-mouse/config.toml" ]] || return 0
   _omarchy_lanmouse_install_bin "$dry" || return 0
-  if ! systemd_user_ready; then
-    warn "user systemd manager is not reachable; lan-mouse.service will be enabled on next update/login"
-    return 0
-  fi
-  configure_omarchy_lanmouse_firewall "$dry"
-  if systemd_user_unit_active lan-mouse.service && \
-     [[ "$(_omarchy_lanmouse_installed_version)" == "$_LANMOUSE_VERSION" ]]; then
-    ok "lan-mouse service running"
-    return 0
-  fi
   if [[ "$dry" -eq 1 ]]; then
-    dim "  would run: systemctl --user enable --now lan-mouse.service (and restart it)"
+    dim "  Lan Mouse is a manual, on-demand service; it will not be enabled or started"
     return 0
   fi
-  systemctl --user daemon-reload >/dev/null 2>&1 || true
-  systemctl --user enable lan-mouse.service >/dev/null 2>&1 || true
-  if systemctl --user restart lan-mouse.service >/dev/null 2>&1; then
-    sleep 2
-    if systemd_user_unit_active lan-mouse.service; then
-      ok "lan-mouse service running"
-    else
-      warn "lan-mouse.service started but is not staying up; inspect: journalctl --user -u lan-mouse.service -n 20"
-    fi
-  else
-    warn "failed to start lan-mouse.service; inspect: journalctl --user -u lan-mouse.service -n 20"
+  if systemd_user_ready; then
+    systemctl --user daemon-reload >/dev/null 2>&1 || true
+    omarchy_stop_manual_service lan-mouse.service
   fi
+  ok "Lan Mouse is installed; start it from the Peripheral services widget when needed"
 }
 
-# KDE Connect (clipboard sync companion, docs/kvm-sharing.md): kdeconnectd is
-# dbus-activated on KDE but does not start reliably under Hyprland, so the
-# stowed user unit keeps it alive; discovery also needs its ufw ports open.
+# KDE Connect (clipboard sync companion, docs/kvm-sharing.md): the shared unit
+# is started on demand from the bar, not enabled or autostarted on login.
 configure_omarchy_kdeconnect() {
   local dry="$1"
   package_declared kdeconnect || return 0
@@ -789,42 +790,52 @@ configure_omarchy_kdeconnect() {
     warn "kdeconnect is declared but not installed; run dotfiles update again after package install completes"
     return 0
   fi
-  if ! systemd_user_ready; then
-    warn "user systemd manager is not reachable; kdeconnectd.service will be enabled on next update/login"
-    return 0
-  fi
-  configure_omarchy_kdeconnect_firewall "$dry"
-  if systemd_user_unit_active kdeconnectd.service; then
-    ok "kdeconnectd service running"
-    return 0
-  fi
   if [[ "$dry" -eq 1 ]]; then
-    dim "  would run: systemctl --user enable --now kdeconnectd.service (and restart it)"
+    dim "  KDE Connect is a manual, on-demand service; it will not be enabled or started"
     return 0
   fi
-  systemctl --user daemon-reload >/dev/null 2>&1 || true
-  systemctl --user enable kdeconnectd.service >/dev/null 2>&1 || true
-  if systemctl --user restart kdeconnectd.service >/dev/null 2>&1; then
-    sleep 2
-    if systemd_user_unit_active kdeconnectd.service; then
-      ok "kdeconnectd service running"
-    else
-      warn "kdeconnectd.service started but is not staying up; inspect: journalctl --user -u kdeconnectd.service -n 20"
-    fi
-  else
-    warn "failed to start kdeconnectd.service; inspect: journalctl --user -u kdeconnectd.service -n 20"
+  if systemd_user_ready; then
+    systemctl --user daemon-reload >/dev/null 2>&1 || true
+    omarchy_stop_manual_service kdeconnectd.service
   fi
+  ok "KDE Connect is available; start it from the Peripheral services widget when needed"
 }
 
-# KDE Connect discovery and transfers need 1714-1764 tcp+udp open for
-# incoming traffic.
-configure_omarchy_kdeconnect_firewall() {
-  local dry="$1"
-  _omarchy_ufw_offer "$dry" kdeconnect \
-    "Allow incoming KDE Connect traffic (1714:1764 tcp+udp) through ufw?" \
-    "sudo ufw allow 1714:1764/tcp comment 'kdeconnect' && sudo ufw allow 1714:1764/udp comment 'kdeconnect'" \
-    "allow 1714:1764/tcp comment kdeconnect" \
-    "allow 1714:1764/udp comment kdeconnect"
+omarchy_stop_manual_service() {
+  local unit="$1" unit_path link
+  systemctl --user stop "$unit" >/dev/null 2>&1 || true
+  unit_path="$(realpath -m -- "$HOME/.config/systemd/user/$unit")"
+  while IFS= read -r -d '' link; do
+    [[ "$(basename "$(dirname "$link")")" == *.wants ]] || continue
+    [[ "$(realpath -m -- "$link")" == "$unit_path" ]] || continue
+    rm -- "$link"
+  done < <(find "$HOME/.config/systemd/user" -type l -name "$unit" -print0 2>/dev/null)
+  systemctl --user daemon-reload >/dev/null 2>&1 || true
+}
+
+configure_omarchy_peripheral_widget() {
+  local dry="$1" config="$HOME/.config/omarchy/shell.json"
+  [[ -f "$config" ]] || return 0
+  if [[ "$dry" -eq 1 ]]; then
+    dim "  would rescan the shared Peripheral services plugin and add it beside the clock if missing"
+    return 0
+  fi
+  if [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]] && command -v omarchy-shell >/dev/null 2>&1; then
+    omarchy-shell shell rescanPlugins >/dev/null || true
+    if jq -e 'any(.bar.layout[][]?; .id == "jfranco.peripherals")' "$config" >/dev/null 2>&1; then
+      return 0
+    fi
+  else
+    if jq -e 'any(.bar.layout[][]?; .id == "jfranco.peripherals")' "$config" >/dev/null 2>&1; then
+      return 0
+    fi
+    warn "Peripheral services plugin is installed; enable it in the Omarchy session with: omarchy plugin enable jfranco.peripherals --before omarchy.clock"
+    return 0
+  fi
+  if ! omarchy plugin enable jfranco.peripherals --before omarchy.clock; then
+    warn "Could not add the Peripheral services control beside the clock"
+    return 1
+  fi
 }
 
 configure_omarchy_clipboard_notify() {
@@ -920,55 +931,6 @@ _omarchy_lanmouse_install_bin() {
     warn "lan-mouse installed but version check failed; inspect $bin"
     return 1
   fi
-}
-
-# One-time ufw offers are tracked with a marker file instead of service
-# state: coupling them to "service not yet active" meant a machine whose
-# service came up first was never asked, leaving the port silently blocked.
-_omarchy_ufw_marker() {
-  printf '%s/dotfiles/ufw-%s\n' "${XDG_STATE_HOME:-$HOME/.local/state}" "$1"
-}
-
-# _omarchy_ufw_offer <marker-name> <question> <manual-hint> <ufw-args>...
-# Prompts once per machine (marker recorded for both yes and no) and applies
-# each comma-separated ufw rule. No-op when ufw is missing or inactive.
-_omarchy_ufw_offer() {
-  local dry="$1" name="$2" question="$3" hint="$4" marker rule failed=0
-  shift 4
-  marker="$(_omarchy_ufw_marker "$name")"
-  [[ -f "$marker" ]] && return 0
-  command -v ufw >/dev/null 2>&1 || return 0
-  systemctl is-active --quiet ufw.service 2>/dev/null || return 0
-  if [[ "$dry" -eq 1 ]]; then
-    dim "  would offer: $hint"
-    return 0
-  fi
-  if confirm "$question"; then
-    for rule in "$@"; do
-      # shellcheck disable=SC2086
-      sudo ufw $rule >/dev/null 2>&1 || failed=1
-    done
-    if [[ $failed -eq 0 ]]; then
-      ok "ufw rules ensured ($name)"
-    else
-      warn "failed to add ufw rule(s); run: $hint"
-      return 0
-    fi
-  else
-    warn "declined; this machine stays unreachable for $name until: $hint"
-  fi
-  mkdir -p "$(dirname "$marker")"
-  printf 'answered %s\n' "$(date +%Y-%m-%d)" >"$marker"
-}
-
-# Omarchy ships ufw enabled; a peer can only send input here once incoming
-# DTLS on 4242/udp is allowed.
-configure_omarchy_lanmouse_firewall() {
-  local dry="$1"
-  _omarchy_ufw_offer "$dry" lan-mouse \
-    "Allow incoming lan-mouse traffic (4242/udp) through ufw?" \
-    "sudo ufw allow 4242/udp comment 'lan-mouse'" \
-    "allow 4242/udp comment lan-mouse"
 }
 
 configure_macos_declared_services() {
@@ -4824,10 +4786,13 @@ _pkg_installed() {
 }
 
 main() {
-  local cmd="${1:-status}"; shift || true
-  if [[ "${1:-}" == "--dry-run" ]]; then
-    export GIT_OPTIONAL_LOCKS=0 HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_ANALYTICS=1
-  fi
+  local cmd="${1:-status}" arg; shift || true
+  for arg in "$@"; do
+    if [[ "$arg" == "--dry-run" ]]; then
+      export GIT_OPTIONAL_LOCKS=0 HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_ANALYTICS=1
+      break
+    fi
+  done
   case "$cmd" in
     status) cmd_status "$@" ;;
     update) cmd_update "$@" ;;

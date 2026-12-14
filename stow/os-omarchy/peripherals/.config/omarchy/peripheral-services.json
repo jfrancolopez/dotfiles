@@ -1,0 +1,12 @@
+{
+  "services": [
+    {
+      "name": "KDE Connect",
+      "unit": "kdeconnectd.service"
+    },
+    {
+      "name": "Lan Mouse",
+      "unit": "lan-mouse.service"
+    }
+  ]
+}

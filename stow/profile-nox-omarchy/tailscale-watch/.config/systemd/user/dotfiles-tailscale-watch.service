@@ -1,0 +1,11 @@
+[Unit]
+Description=Recheck Tailscale when NetworkManager changes connections
+ConditionPathExists=%h/.config/dotfiles/tailscale-networks.local
+
+[Service]
+ExecStart=%h/.local/bin/dotfiles-tailscale-policy watch
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

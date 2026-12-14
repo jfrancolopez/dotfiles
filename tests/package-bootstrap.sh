@@ -37,7 +37,7 @@ assert_not_contains 'paru' "$repo_dir/scripts/lib/packages.sh"
 assert_not_contains 'fetch --dry-run' "$repo_dir/scripts/bootstrap.sh"
 assert_not_contains 'fetch --dry-run' "$repo_dir/scripts/dotfiles"
 assert_not_contains '(-Syu ' "$repo_dir/scripts/bootstrap.sh"
-assert_contains 'Optional AUR packages deferred:' "$repo_dir/scripts/dotfiles"
+assert_contains 'Optional AUR packages (separate install):' "$repo_dir/scripts/dotfiles"
 # shellcheck disable=SC2016
 assert_contains 'sudo pacman "${pacman_install_args[@]}"' "$repo_dir/scripts/bootstrap.sh"
 
@@ -106,6 +106,50 @@ fi
 
 printf '%s\n' espanso-wayland >"$tmp/packages/profile-test-omarchy/aur.txt"
 validate_aur_package_names >/dev/null 2>&1 || fail 'documented Espanso source-build exception was rejected'
+
+if command -v stow >/dev/null 2>&1; then
+  (
+    export HOME="$tmp/home" DOTFILES_STOW_CONFLICTS=skip
+    fixture="$tmp/stow/global/desktop/.config"
+    mkdir -p "$HOME/.config" "$fixture/native"
+    printf '%s\n' native >"$HOME/.config/native.conf"
+    printf '%s\n' replacement >"$fixture/native.conf"
+    printf '%s\n' owned >"$fixture/native/reserved"
+    printf '%s\n' personal >"$fixture/personal.conf"
+    printf '%s\n' .config/native.conf .config/native >"$tmp/packages/profile-test-omarchy/stow-keep-local.txt"
+
+    # shellcheck disable=SC1091
+    . "$repo_dir/scripts/lib/stow.sh"
+
+    output="$(stow_one_package global desktop --no --verbose)" || fail 'native exclusions did not work in the plan'
+    [[ "$output" != *'simulation mode'* ]] || fail 'plan printed the simulation banner'
+    [[ "$output" == *'personal.conf'* && "$output" != *'native.conf'* ]] || fail 'plan did not honor the native exclusions'
+    [[ ! -e "$HOME/.config/personal.conf" ]] || fail 'dry run created a link'
+    printf '%s\n' conflicting >"$HOME/.config/personal.conf"
+    if stow_one_package global desktop --no >/dev/null 2>&1; then
+      fail 'dry run accepted an unlisted conflict'
+    fi
+    rm "$HOME/.config/personal.conf"
+    stow_one_package global desktop || fail 'real apply did not honor the same native exclusions'
+    [[ "$(cat "$HOME/.config/native.conf")" == native && ! -e "$HOME/.config/native/reserved" &&
+      -L "$HOME/.config/personal.conf" ]] || fail 'real apply changed a native path or omitted the personal link'
+
+    shared_widget="$tmp/stow/os-omarchy/peripherals/.config/omarchy/plugins/jfranco.peripherals/BarWidget.qml"
+    old_widget="$tmp/stow/profile-nox-omarchy/peripherals/.config/omarchy/plugins/jfranco.peripherals/BarWidget.qml"
+    widget_link="$HOME/.config/omarchy/plugins/jfranco.peripherals/BarWidget.qml"
+    mkdir -p "$(dirname "$shared_widget")" "$(dirname "$widget_link")"
+    printf '%s\n' 'shared widget' >"$shared_widget"
+    ln -s "$old_widget" "$widget_link"
+    output="$(stow_one_package os-omarchy peripherals --no --verbose)" ||
+      fail 'dry run rejected the obsolete NOX widget symlink'
+    [[ -L "$widget_link" && "$output" == *'WOULD MIGRATE'* ]] ||
+      fail 'dry run changed or failed to report the obsolete NOX widget symlink'
+    stow_one_package os-omarchy peripherals ||
+      fail 'shared Omarchy widget did not replace the obsolete NOX symlink'
+    [[ -L "$widget_link" && "$(readlink -f "$widget_link")" == "$shared_widget" ]] ||
+      fail 'shared Omarchy widget was not linked after migration'
+  )
+fi
 
 mkdir -p \
   "$tmp/packages/os-macos" \

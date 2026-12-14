@@ -11,11 +11,15 @@ require_stow() {
 
 stow_package_conflicts() {
   local layer="$1" pkg="$2"
+  shift 2
   local pkg_dir="$DOTFILES_DIR/stow/$layer/$pkg"
-  local src rel target link_target src_resolved target_resolved
+  local src rel target link_target src_resolved target_resolved keep
   [[ -d "$pkg_dir" ]] || return 0
   while IFS= read -r -d '' src; do
     rel="${src#"$pkg_dir"/}"
+    for keep in "$@"; do
+      case "$rel" in "$keep"|"$keep/"*) continue 2 ;; esac
+    done
     target="$HOME/$rel"
     if [[ ! -e "$target" && ! -L "$target" ]]; then
       continue
@@ -85,22 +89,65 @@ stow_conflict_choice() {
 stow_one_package() {
   local layer="$1" pkg="$2"
   shift 2 || true
-  local dir="$DOTFILES_DIR/stow/$layer" action backup_root
-  local conflicts=()
+  local dir="$DOTFILES_DIR/stow/$layer" action backup_root keep keep_file pattern output
+  local rel target stale_source target_resolved stale_resolved
+  local conflicts=() kept_paths=() migrated_paths=() stow_args=(--no-folding)
+  keep_file="$DOTFILES_DIR/packages/${stow_profile:-$(active_profile)}/stow-keep-local.txt"
+  if [[ -r "$keep_file" ]]; then
+    while IFS= read -r keep; do
+      [[ -n "$keep" && "$keep" != \#* ]] || continue
+      [[ -e "$dir/$pkg/$keep" || -L "$dir/$pkg/$keep" ]] || continue
+      kept_paths+=("$keep")
+      # Quote the literal path for Stow's Perl regular expression.
+      # shellcheck disable=SC2001
+      pattern="$(sed 's/[][\\.^$*+?(){}|]/\\&/g' <<<"$keep")"
+      stow_args+=("--ignore=^${pattern}$")
+    done <"$keep_file"
+  fi
   if [[ "$layer/$pkg" == "os-omarchy/espanso" && -L "$HOME/.config/espanso" ]]; then
     warn "Espanso has a linked config directory; migrate it to a private directory (docs/espanso.md)"
     return 1
   fi
-  mapfile -t conflicts < <(stow_package_conflicts "$layer" "$pkg")
-
-  if [[ "${#conflicts[@]}" -gt 0 && " $* " == *" --no "* ]]; then
-    warn "stow conflicts detected for $layer/$pkg"
-    printf '  %s\n' "${conflicts[@]}" >&2
-    # Dry-run must report conflicts in its exit code so status/doctor/update
-    # cannot claim "clean" while conflicts exist.
-    return 1
+  # The peripherals plugin moved from NOX's profile into the shared Omarchy
+  # layer. Retire only dangling links that still resolve to those exact,
+  # now-removed profile source paths. Keep dry-runs non-mutating by asking Stow
+  # to ignore these source paths and reporting the planned migration.
+  if [[ "$layer/$pkg" == "os-omarchy/peripherals" ]]; then
+    for rel in \
+      .config/autostart/org.kde.kdeconnect.daemon.desktop \
+      .config/omarchy/plugins/jfranco.peripherals/BarWidget.qml \
+      .config/omarchy/plugins/jfranco.peripherals/i18n/en.json \
+      .config/omarchy/plugins/jfranco.peripherals/manifest.json; do
+      target="$HOME/$rel"
+      stale_source="$DOTFILES_DIR/stow/profile-nox-omarchy/peripherals/$rel"
+      if [[ -L "$target" && ! -e "$stale_source" && ! -L "$stale_source" ]]; then
+        target_resolved="$(realpath -m -- "$target")"
+        stale_resolved="$(realpath -m -- "$stale_source")"
+        if [[ "$target_resolved" == "$stale_resolved" ]]; then
+          migrated_paths+=("$rel")
+          # shellcheck disable=SC2001
+          pattern="$(sed 's/[][\\.^$*+?(){}|]/\\&/g' <<<"$rel")"
+          if [[ " $* " == *" --no "* ]]; then
+            stow_args+=("--ignore=^${pattern}$")
+          fi
+        fi
+      fi
+    done
+  fi
+  if [[ " $* " == *" --no "* ]]; then
+    if ! output="$(stow "${stow_args[@]}" --dir="$dir" --target="$HOME" "$@" "$pkg" 2>&1)"; then
+      printf '%s\n' "$output" >&2
+      return 1
+    fi
+    # GNU Stow emits this banner once per package, even without --verbose.
+    sed '/^WARNING: in simulation mode so not modifying filesystem\.$/d' <<<"$output"
+    for rel in "${migrated_paths[@]}"; do
+      printf 'WOULD MIGRATE: obsolete NOX-only symlink %s to the shared Omarchy layer\n' "$rel"
+    done
+    return 0
   fi
 
+  mapfile -t conflicts < <(stow_package_conflicts "$layer" "$pkg" "${kept_paths[@]}" "${migrated_paths[@]}")
   if [[ "${#conflicts[@]}" -gt 0 ]]; then
     action="$(stow_conflict_choice "$layer" "$pkg" "${conflicts[@]}")"
     case "$action" in
@@ -111,7 +158,8 @@ stow_one_package() {
         ;;
       adopt)
         warn "adopting existing files into repo for $layer/$pkg"
-        stow --no-folding --dir="$dir" --target="$HOME" --adopt "$@" "$pkg"
+        for rel in "${migrated_paths[@]}"; do rm -- "$HOME/$rel"; done
+        stow "${stow_args[@]}" --dir="$dir" --target="$HOME" --adopt "$@" "$pkg"
         return $?
         ;;
       skip)
@@ -120,7 +168,14 @@ stow_one_package() {
     esac
   fi
 
-  stow --no-folding --dir="$dir" --target="$HOME" "$@" "$pkg"
+  for rel in "${migrated_paths[@]}"; do rm -- "$HOME/$rel"; done
+  if stow "${stow_args[@]}" --dir="$dir" --target="$HOME" "$@" "$pkg"; then
+    if [[ ${#migrated_paths[@]} -gt 0 ]]; then
+      ok "migrated NOX peripheral links to the shared Omarchy layer"
+    fi
+    return 0
+  fi
+  return 1
 }
 
 # stow_layer <layer-dir-name> [extra stow args...]
@@ -155,14 +210,15 @@ stow_layer() {
 # apply_all_layers [extra stow args...]
 # Applies every layer for this machine, in order.
 apply_all_layers() {
-  local layer failed=0
+  local layer failed=0 stow_profile
   require_stow || return 1
+  stow_profile="$(active_profile)"
   while read -r layer; do
     [[ -z "$layer" ]] && continue
     info "stow layer: $layer"
     if ! stow_layer "$layer" "$@"; then
       failed=1
     fi
-  done < <(resolve_layers)
+  done < <(DOTFILES_PROFILE="$stow_profile" resolve_layers)
   return "$failed"
 }

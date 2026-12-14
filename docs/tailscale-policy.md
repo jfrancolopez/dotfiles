@@ -31,6 +31,11 @@ Then install the scheduler:
 dotfiles tailscale-policy install
 ```
 
+On NOX this installs a user service that rechecks the policy on NetworkManager
+connection changes instead of polling each minute. The local trusted-network
+configuration must exist first. The Tailscale system daemon needs to be
+available; the policy disconnects the tailnet at home.
+
 ## Matching
 
 Precedence is deterministic:

@@ -30,6 +30,7 @@ Usage: dotfiles-tailscale-policy [command] [--dry-run] [--verbose]
 Commands:
   status       Explain the current match without changing Tailscale.
   evaluate     Apply the configured policy if enabled.
+  watch        Evaluate initially and when NetworkManager changes connections.
   pause [dur]  Pause automation indefinitely or for a duration like 30m, 2h, 1d.
   resume       Clear a pause.
   force-up     Run tailscale up once, ignoring policy matching.
@@ -390,8 +391,14 @@ install_scheduler() {
       ;;
     Linux)
       systemctl --user daemon-reload
-      systemctl --user enable --now dotfiles-tailscale-policy.timer
-      log "systemd user timer installed"
+      if systemctl --user cat dotfiles-tailscale-watch.service >/dev/null 2>&1; then
+        systemctl --user disable --now dotfiles-tailscale-policy.timer
+        systemctl --user enable --now dotfiles-tailscale-watch.service
+        log "NetworkManager connection watcher installed"
+      else
+        systemctl --user enable --now dotfiles-tailscale-policy.timer
+        log "systemd user timer installed"
+      fi
       ;;
     *) warn "unsupported OS for scheduler install"; return 2 ;;
   esac
@@ -404,11 +411,27 @@ uninstall_scheduler() {
       log "macOS LaunchAgent uninstalled"
       ;;
     Linux)
+      systemctl --user disable --now dotfiles-tailscale-watch.service 2>/dev/null || true
       systemctl --user disable --now dotfiles-tailscale-policy.timer 2>/dev/null || true
       log "systemd user timer uninstalled"
       ;;
     *) warn "unsupported OS for scheduler uninstall"; return 2 ;;
   esac
+}
+
+watch_network() {
+  local event
+  command_exists nmcli || { warn "NetworkManager is required for watch mode"; return 1; }
+  "$0" evaluate || true
+  LC_ALL=C stdbuf -oL nmcli monitor | while IFS= read -r event; do
+    case "$event" in
+      *": connected"*|*": disconnected"*|"Connectivity is now "*)
+        "$0" evaluate || true
+        ;;
+    esac
+  done
+  # An unexpected end of the monitor should restart the service.
+  return 1
 }
 
 main() {
@@ -419,7 +442,7 @@ main() {
       --dry-run) DRY_RUN=1 ;;
       --verbose) VERBOSE=1 ;;
       -h|--help) usage; exit 0 ;;
-      status|evaluate|pause|resume|force-up|force-down|install|uninstall) MODE="$arg" ;;
+      status|evaluate|watch|pause|resume|force-up|force-down|install|uninstall) MODE="$arg" ;;
       *)
         if [[ "$MODE" == "pause" && -z "${PAUSE_DURATION:-}" ]]; then
           PAUSE_DURATION="$arg"
@@ -436,6 +459,8 @@ main() {
   load_config
 
   case "$MODE" in
+    watch) if [[ "$DRY_RUN" -eq 1 ]]; then warn "watch mode requires a live connection"; return 2; fi
+      watch_network; return $? ;;
     pause) pause_policy "${PAUSE_DURATION:-}"; exit $? ;;
     resume) resume_policy; exit $? ;;
     install) install_scheduler; exit $? ;;

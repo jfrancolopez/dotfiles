@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "jfranco.peripherals",
+  "name": "Peripheral services",
+  "version": "1.0.0",
+  "author": "jfranco",
+  "description": "Start and stop configured user services on demand.",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "barWidget": { "displayName": "Services", "description": "Start and stop configured user services", "category": "Tools", "allowMultiple": false, "defaultSection": "center" }
+}

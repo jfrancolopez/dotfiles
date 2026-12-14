@@ -1,0 +1,8 @@
+{
+  "title": "Peripheral services",
+  "checking": "Checking %1…",
+  "unavailable": "%1 is not installed",
+  "failed": "%1 failed — retry",
+  "start": "Start %1",
+  "stop": "Stop %1"
+}

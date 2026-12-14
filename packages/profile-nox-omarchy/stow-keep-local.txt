@@ -1,0 +1,29 @@
+# Paths owned by the local Omarchy installation. Stow the remaining files in
+# each package, such as personal Lua modules, scripts and terminal extras.
+.config/alacritty/alacritty.toml
+.config/btop/btop.conf
+.config/ghostty/config
+.config/hypr/autostart.conf
+.config/hypr/autostart.lua
+.config/hypr/bindings.conf
+.config/hypr/bindings.lua
+.config/hypr/conf.d
+.config/hypr/input.conf
+.config/hypr/input.lua
+.config/hypr/looknfeel.conf
+.config/hypr/looknfeel.lua
+.config/hypr/monitors.conf
+.config/hypr/monitors.lua
+.config/libvirt/libvirt.conf
+.config/nvim
+.config/omarchy/branding
+.config/omarchy/shell.json
+.config/tmux/tmux.conf
+.config/xdg-terminals.list
+.local/bin/omarchy-display-text-size
+.local/bin/omarchy-hyprland-monitor-scaling
+.local/bin/omarchy-windows-vm
+.local/share/applications/ChatGPT.desktop
+.local/share/applications/omarchy-virt-manager.desktop
+.local/share/applications/omarchy-windows-vm.desktop
+.local/share/applications/omarchy-windows-vm-create.desktop

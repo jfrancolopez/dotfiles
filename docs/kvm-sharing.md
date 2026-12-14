@@ -38,9 +38,10 @@ all peers speak the same protocol. If a pacman `lan-mouse` is installed,
 remove it so the stale GUI cannot shadow the pinned one:
 `sudo pacman -Rns lan-mouse`.
 
-`dotfiles update` does the rest: installs the pinned binary/app, loads the
-service, and offers the ufw rule on Omarchy. A machine whose profile stows no
-lan-mouse config is left untouched.
+`dotfiles update` installs the pinned binary/app and service unit. On Omarchy,
+Lan Mouse stays stopped and does not autostart; use the **Peripheral services**
+bar widget to start it when needed. Incoming connections may require the ufw
+rule documented below. macOS continues to use its managed LaunchAgent.
 
 ## Pairing A New Machine
 
@@ -48,8 +49,9 @@ Fingerprints authorize who may send input to a machine. The private key stays
 in `~/.config/lan-mouse/lan-mouse.pem`; only the public fingerprint goes in
 Git.
 
-1. Run `dotfiles update` on the machine; the daemon generates its certificate
-   on first start.
+1. Run `dotfiles update` on the machine, then start Lan Mouse from the
+   **Peripheral services** widget; the daemon generates its certificate on
+   first start.
 2. Read the fingerprint from the `KVM sharing` section of `dotfiles doctor`
    (or: `openssl x509 -in ~/.config/lan-mouse/lan-mouse.pem -noout
    -fingerprint -sha256 | sed 's/^.*=//' | tr 'A-F' 'a-f'`).
@@ -112,9 +114,8 @@ warning. Two strategies, combinable:
   wake the panel. Restore both with `dotfiles screen on --resume-lanmouse`.
   For long Fornax away sessions, use `dotfiles away on --pause-lanmouse` and
   return with `dotfiles away off --resume-lanmouse`.
-- Receiving input needs `sudo ufw allow 4242/udp comment 'lan-mouse'`
-  (offered automatically on first service enable). The SENDING side needs no
-  open port.
+- Receiving input needs `sudo ufw allow 4242/udp comment 'lan-mouse'`. The
+  SENDING side needs no open port.
 - Config changes: `dotfiles apply` restarts the service.
 
 ## Clipboard Sync (KDE Connect)
@@ -125,10 +126,9 @@ packages include KDE Connect as the clipboard companion — TLS-encrypted,
 packaged on both platforms (`kdeconnect` in Arch extra, `kde-connect` brew
 cask), and it also brings file drops between peers.
 
-`dotfiles update` manages the daemons on both sides: on Omarchy it enables
-the stowed `kdeconnectd.service` (kdeconnectd does not start reliably under
-Hyprland) and offers the ufw rules (1714:1764 tcp+udp, needed for incoming
-discovery regardless of the peer's firewall state); on macOS it runs
+On Omarchy the stowed `kdeconnectd.service` stays stopped and does not autostart
+until started from the **Peripheral services** widget. Its incoming discovery
+may need ufw rules for 1714:1764 tcp+udp. On macOS, `dotfiles update` runs
 kdeconnectd via the `com.dotfiles.kdeconnectd` LaunchAgent and the menu-bar UI
 via `com.dotfiles.kdeconnect` (the app does not reliably respawn its daemon).
 macOS KDE Connect also needs the Homebrew D-Bus session bus; `dotfiles update`
@@ -136,7 +136,8 @@ loads the `org.freedesktop.dbus-session` LaunchAgent before loading KDE Connect.
 
 One-time pairing per machine pair:
 
-1. Run `dotfiles update` on both machines; accept the ufw prompt on Omarchy.
+1. Run `dotfiles update` on both machines. On Omarchy, start KDE Connect from
+   the **Peripheral services** widget and allow the ufw rules if needed.
 2. macOS only: if the peer never appears, check System Settings -> Privacy &
    Security -> Local Network -> KDE Connect is allowed.
 3. Pair from either side (macOS menu bar -> device -> Pair, or
