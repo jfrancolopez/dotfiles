@@ -122,6 +122,7 @@ check_pacman_aur_overlap_for_profile() {
 check_pacman_aur_overlap() {
   check_pacman_aur_overlap_for_profile profile-nox-omarchy
   check_pacman_aur_overlap_for_profile profile-fornax-omarchy
+  check_pacman_aur_overlap_for_profile profile-lux-omarchy
 }
 
 check_pacman_declarations() {
@@ -176,6 +177,21 @@ check_hypridle_timeouts() {
 
 check_profile profile-nox-omarchy
 check_profile profile-fornax-omarchy
+check_profile profile-lux-omarchy
+
+lux_hypr="$repo_dir/stow/profile-lux-omarchy/hyprland/.config/hypr"
+if grep -Fxq 'local omarchy_monitor_scale = 2' "$lux_hypr/monitors.lua" &&
+  grep -Eq 'output = "eDP-1".*scale = omarchy_monitor_scale' "$lux_hypr/monitors.lua" &&
+  grep -Eq 'output = "".*scale = "auto"' "$lux_hypr/monitors.lua" &&
+  grep -Fq 'name = "microsoft-surface-type-cover-keyboard"' "$lux_hypr/profile.lua" &&
+  grep -Fq 'altwin:swap_alt_win' "$lux_hypr/profile.lua" &&
+  grep -Fq 'hostname = "nox"' "$repo_dir/stow/profile-lux-omarchy/lan-mouse/.config/lan-mouse/config.toml.example" &&
+  grep -Fq 'name = "microsoft-surface-type-cover-touchpad"' "$lux_hypr/profile.lua"; then
+  printf 'ok lux Surface display and Type Cover\n'
+else
+  printf 'bad lux Surface display or Type Cover configuration\n' >&2
+  failed=1
+fi
 
 nox_monitor="$repo_dir/stow/profile-nox-omarchy/hyprland/.config/hypr/monitors.lua"
 if grep -q '^local omarchy_monitor_scale = 1$' "$nox_monitor" &&
@@ -268,7 +284,7 @@ else
   failed=1
 fi
 
-for profile in profile-fornax-omarchy profile-nox-omarchy; do
+for profile in profile-fornax-omarchy profile-nox-omarchy profile-lux-omarchy; do
   shell_config="$repo_dir/stow/$profile/omarchy/.config/omarchy/shell.json"
   if [[ -f "$shell_config" ]] &&
     jq -e '

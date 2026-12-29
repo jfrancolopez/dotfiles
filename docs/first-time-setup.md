@@ -12,6 +12,9 @@ hostname -s
 # nox, fornax, domu-core, ...
 ```
 
+For the Surface Pro 7 named `lux`, follow the [Surface preflight](profiles/lux.md)
+before bootstrap.
+
 ## 2. Run bootstrap
 
 ```bash

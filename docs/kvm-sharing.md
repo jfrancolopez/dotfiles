@@ -45,9 +45,9 @@ rule documented below. macOS continues to use its managed LaunchAgent.
 
 ## Pairing A New Machine
 
-Fingerprints authorize who may send input to a machine. The private key stays
-in `~/.config/lan-mouse/lan-mouse.pem`; only the public fingerprint goes in
-Git.
+Fingerprints authorize who may send input to a machine. Keep the private key
+in `~/.config/lan-mouse/lan-mouse.pem` and peer settings in each machine's
+private `~/.config/lan-mouse/config.toml`. Never copy the PEM between peers.
 
 1. Run `dotfiles update` on the machine, then start Lan Mouse from the
    **Peripheral services** widget; the daemon generates its certificate on
@@ -55,13 +55,42 @@ Git.
 2. Read the fingerprint from the `KVM sharing` section of `dotfiles doctor`
    (or: `openssl x509 -in ~/.config/lan-mouse/lan-mouse.pem -noout
    -fingerprint -sha256 | sed 's/^.*=//' | tr 'A-F' 'a-f'`).
-3. Paste it into `[authorized_fingerprints]` in the PEER machine's profile
-   config, commit, and run `dotfiles update` on the peer.
+3. Verify the sender's fingerprint directly on the sender. Add it to
+   `[authorized_fingerprints]` in the receiving machine's private config.
 
-Current state: both Omarchy profiles already authorize `lamac`. The Omarchy
-machines' fingerprints must be added to
-`~/.config/lan-mouse/config.toml` on LAMAC after their
-first `dotfiles update` — until then the Mac ignores them by design.
+## lux and nox
+
+Place lux to the left of nox. Keep the existing right-hand peer on nox.
+After bootstrap and `dotfiles update`, on lux only, copy the example if
+there is no private file yet:
+
+```bash
+cd ~/.config/lan-mouse
+cp -n config.toml.example config.toml
+```
+
+Start Lan Mouse on both machines and obtain the fingerprints as above.
+Use `ip -4 -brief addr` to identify reachable LAN or Tailscale addresses.
+
+- On lux, uncomment the nox authorization and replace the placeholder with
+  the verified nox fingerprint. Uncomment the client block and fill in nox's IP.
+- On nox, add `"LUX_SHA256_FINGERPRINT" = "lux"` with the verified fingerprint
+  inside the existing `[authorized_fingerprints]` table. Append this new
+  client once, replacing `LUX_IP`:
+
+```toml
+[[clients]]
+hostname = "lux"
+position = "left"
+activate_on_startup = true
+ips = ["LUX_IP"]
+port = 4242
+```
+
+Restart Lan Mouse on both machines from the widget. If UFW blocks incoming
+traffic, limit UDP 4242 to the other machine's address. Test crossing the
+left edge of nox and returning via the right edge of lux. Press left Ctrl,
+Shift, Super and Alt together to release capture.
 
 ## Moving Between Sites
 
@@ -70,10 +99,8 @@ lan-mouse resolves hostnames with its own DNS client, which cannot do mDNS
 connects — it tries every entry, and unreachable ones are only a retried
 warning. Two strategies, combinable:
 
-- Per site: append the peer's LAN IP to `ips` in the profile config and
-  commit once per site (mac: `ipconfig getifaddr en0`; Omarchy:
-  `ip -4 -brief addr`). The current home-LAN IP of `lamac` is already seeded
-  in both Omarchy profiles.
+- Per site: append the peer's LAN IP to `ips` in the private config
+  (mac: `ipconfig getifaddr en0`; Omarchy: `ip -4 -brief addr`).
 - Once: add each machine's Tailscale IP (`100.x.y.z`) — stable everywhere,
   no per-site edits. Preferred as soon as Tailscale runs on the Mac again
   (backlog task 33).
@@ -114,9 +141,10 @@ warning. Two strategies, combinable:
   wake the panel. Restore both with `dotfiles screen on --resume-lanmouse`.
   For long Fornax away sessions, use `dotfiles away on --pause-lanmouse` and
   return with `dotfiles away off --resume-lanmouse`.
-- Receiving input needs `sudo ufw allow 4242/udp comment 'lan-mouse'`. The
+- If UFW blocks input, replace `PEER_IP` in
+  `sudo ufw allow from PEER_IP to any port 4242 proto udp`. The
   SENDING side needs no open port.
-- Config changes: `dotfiles apply` restarts the service.
+- Config changes: restart Lan Mouse with the Peripheral services widget.
 
 ## Clipboard Sync (KDE Connect)
 

@@ -1,0 +1,35 @@
+{
+  "bar": {
+    "centerAnchor": "omarchy.clock",
+    "layout": {
+      "left": [
+        { "id": "jfranco.menu" },
+        { "id": "omarchy.workspaces" },
+        { "id": "evindor.keystroke" }
+      ],
+      "center": [
+        { "id": "omarchy.indicators" },
+        { "id": "jfranco.peripherals" },
+        {
+          "id": "omarchy.clock",
+          "format": "MMM d h:mm AP",
+          "formatAlt": "d MMMM 'W'ww yyyy",
+          "verticalFormat": "HH\n—\nmm"
+        }
+      ],
+      "right": [
+        { "id": "omarchy.tray" },
+        { "id": "omarchy.system-update" },
+        { "id": "omarchy.bluetooth" },
+        { "id": "omarchy.network" },
+        { "id": "omarchy.audio" },
+        { "id": "omarchy.monitor" },
+        { "id": "omarchy.power", "showPercentage": true }
+      ]
+    },
+    "position": "top"
+  },
+  "disabledPlugins": ["omarchy.menu"],
+  "plugins": [{ "id": "ehlxr.quickswitch" }],
+  "version": 1
+}
