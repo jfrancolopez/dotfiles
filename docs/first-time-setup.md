@@ -4,6 +4,11 @@ Before wiping a machine, verify your [recovery pack](recovery-pack.md) and
 back up personal files, private Espanso YAML and unsynced browser data.
 Capture [Zen shortcut overrides](zen.md) on the source machine before
 reinstalling. Commit and push any reviewed changes you want to restore.
+Verify an encrypted pack from another device with access to the separate
+AGE identity before erasing the original. The pack includes the Lan Mouse
+certificate, but `~/.config/lan-mouse/config.toml` needs its own private
+backup. Verify browser sync or export bookmarks separately. Neither a
+local snapshot nor `~/.dotfiles-backup` survives formatting the disk.
 
 ## 1. Choose the hostname
 

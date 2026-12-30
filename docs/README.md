@@ -63,6 +63,7 @@ dotfiles status    # machine, layers, package drift, sync state
 dotfiles update    # pull, install missing packages, re-stow layers
 dotfiles apply     # re-stow only, after editing configs locally
 dotfiles doctor    # health checks
+dotfiles check-omarchy  # check managed Lua and bar files, links and live desktop
 dotfiles recovery  # encrypted recovery-pack setup/status/send
 ```
 
@@ -215,6 +216,21 @@ DOTFILES_FULL_HOOK=1 scripts/validate-bootstrap.sh
 ./bootstrap.sh --dry-run --profile profile-nox-omarchy
 DOTFILES_BOOTSTRAP_OS=debian ./bootstrap.sh --dry-run --minimal
 ```
+
+## Upgrading Omarchy
+
+Before `omarchy update`, check `git -C ~/dotfiles status --short` and save
+intentional changes. Keep an off-device backup and a working boot fallback.
+`dotfiles update` updates this checkout and packages; Omarchy's own updater
+handles OS migrations. Avoid refreshing managed files to stock defaults:
+a refresh can write through a Stow link into the checkout.
+
+The `90-dotfiles` post-update hook reports changed Hyprland and bar files,
+replaced links, live configuration errors and disabled bar widgets. It does
+not undo edits or block upgrades. Run `dotfiles check-omarchy` again inside
+the desktop after login. Review reported diffs, including intentional edits.
+For link conflicts inspect `dotfiles apply --dry-run --verbose` before
+applying. A clean link plan alone cannot detect edits through a symlink.
 
 ## All Docs
 

@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Omarchy runs this before finishing its update. Report drift without
+# restarting the shell, touching user files or blocking boot verification.
+if ! "$HOME/.local/bin/dotfiles" check-omarchy; then
+  printf '%s\n' 'Review desktop changes with dotfiles check-omarchy before rebooting.' >&2
+fi
+exit 0

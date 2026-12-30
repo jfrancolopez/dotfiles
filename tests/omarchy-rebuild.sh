@@ -36,3 +36,40 @@ for layer in "$DOTFILES_DIR"/stow/profile-*-omarchy; do
   DOTFILES_STOW_CONFLICTS=skip apply_all_layers --restow
   echo "ok $DOTFILES_PROFILE clean on repeat"
 done
+
+# Simulate a refresh writing through a symlink in a disposable Git tree.
+# A successful Stow plan alone would not detect this.
+(
+  cli="$DOTFILES_DIR/scripts/dotfiles"
+  unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX
+  export DOTFILES_PROFILE=profile-lux-omarchy HOME="$tmp/check-home"
+  export DOTFILES_DIR="$tmp/check-repo"
+  shell="stow/$DOTFILES_PROFILE/omarchy/.config/omarchy/shell.json"
+  mkdir -p "$HOME/.config/omarchy" "$DOTFILES_DIR/${shell%/*}" "$tmp/bin"
+  cd "$DOTFILES_DIR"
+  git init -q
+  printf '%s\n' '{"bar":{"layout":{"left":[{"id":"test.menu"}]}}}' >"$shell"
+  git add "$shell"
+  git -c core.hooksPath=/dev/null -c user.name=Test -c user.email=test@example.invalid commit -qm baseline
+  target="$HOME/.config/omarchy/shell.json"
+  ln -s "$DOTFILES_DIR/$shell" "$target"
+  export PATH="$tmp/bin:$PATH" HYPRLAND_INSTANCE_SIGNATURE=fixture
+  cat >"$tmp/bin/hyprctl" <<'MOCK'
+#!/bin/sh
+echo "${MOCK_ERROR:-}"
+MOCK
+  cat >"$tmp/bin/omarchy" <<'MOCK'
+#!/bin/sh
+printf '[{"id":"test.menu","enabled":%s}]\n' "${MOCK_ENABLED:-true}"
+MOCK
+  chmod +x "$tmp/bin/"{hyprctl,omarchy}
+  "$cli" check-omarchy
+  if MOCK_ERROR='invalid Lua' "$cli" check-omarchy; then exit 1; fi
+  if MOCK_ENABLED=false "$cli" check-omarchy; then exit 1; fi
+  printf '%s\n' '{"bar":{"layout":{}}}' >"$target"
+  if "$cli" check-omarchy; then exit 1; fi
+  git restore "$shell"
+  unlink "$target"
+  cp "$shell" "$target"
+  if "$cli" check-omarchy; then exit 1; fi
+)

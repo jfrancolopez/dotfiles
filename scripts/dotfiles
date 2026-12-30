@@ -57,6 +57,7 @@ Usage:
   dotfiles apply --dry-run [--verbose]
                              Show the plan; --verbose lists individual links.
   dotfiles doctor            Lightweight bootstrap health checks.
+  dotfiles check-omarchy     Check desktop links, tracked changes and live shell after upgrades.
   dotfiles commands list     List discoverable shortcuts, aliases, layouts, commands.
   dotfiles commands search   Search discoverable dotfiles entries.
   dotfiles commands doctor   Validate the discovery registry.
@@ -2839,6 +2840,57 @@ update_repo_safely() {
   fi
 }
 
+# Stow checks link placement but cannot detect a migration that wrote through
+# a link. Compare the active desktop sources with the local commit as well.
+cmd_check_omarchy() {
+  [[ "$(detect_os)" == omarchy ]] || { err "Requires Omarchy"; return 1; }
+  local profile keep shell files path rel errors plugins missing failed=0
+  profile="$(active_profile)"
+  keep="$DOTFILES_DIR/packages/$profile/stow-keep-local.txt"
+  shell="stow/$profile/omarchy/.config/omarchy/shell.json"
+  if [[ ! -f "$DOTFILES_DIR/$shell" ]]; then
+    warn "No managed bar for $profile; check hostname and profile"
+    return 1
+  fi
+  files="$(git -C "$DOTFILES_DIR" ls-tree -r --name-only HEAD -- \
+    stow/os-omarchy/hyprland/.config/hypr "stow/$profile/hyprland/.config/hypr" "$shell")" || return 1
+  while IFS= read -r path; do
+    [[ "$path" == *.lua || "$path" == "$shell" ]] || continue
+    rel="${path#stow/*/*/}"
+    if [[ -r "$keep" ]] && grep -Fxq "$rel" "$keep"; then continue; fi
+    if [[ ! -L "$HOME/$rel" || ! "$HOME/$rel" -ef "$DOTFILES_DIR/$path" ]]; then
+      warn "Missing or replaced Stow link: $rel"
+      failed=1
+    fi
+    if ! git -C "$DOTFILES_DIR" diff --quiet HEAD -- "$path"; then
+      warn "Review local changes: git -C \"$DOTFILES_DIR\" diff HEAD -- $path"
+      failed=1
+    fi
+  done <<<"$files"
+
+  if [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]]; then
+    if ! errors="$(hyprctl configerrors 2>&1)" || [[ -n "${errors//[[:space:]]/}" ]]; then
+      warn "Hyprland configuration check failed: $errors"
+      failed=1
+    fi
+    if ! plugins="$(timeout 8 omarchy plugin list --json)" ||
+      ! missing="$(jq -er --slurpfile config "$DOTFILES_DIR/$shell" '
+        [.[] | select(.enabled) | .id] as $enabled |
+        ([$config[0].bar.layout[][]?.id] - $enabled) | unique | join(", ")
+      ' <<<"$plugins")"; then
+      warn "Could not verify the running Omarchy bar"
+      failed=1
+    elif [[ -n "$missing" ]]; then
+      warn "Missing or disabled bar plugins: $missing"
+      failed=1
+    fi
+  else
+    dim "  Outside Hyprland: live checks skipped; rerun dotfiles check-omarchy after login"
+  fi
+  if [[ "$failed" == 0 ]]; then ok "Omarchy desktop checks passed for $profile"; fi
+  return "$failed"
+}
+
 cmd_doctor() {
   local failed=0
   info "Doctor"
@@ -2972,15 +3024,9 @@ cmd_doctor() {
     else
       warn "terminal launcher preference not stowed yet"
     fi
-    if command -v hyprctl >/dev/null 2>&1; then
-      if hyprctl configerrors >/dev/null 2>&1; then
-        ok "Hyprland configerrors command ran"
-      else
-        warn "hyprctl configerrors failed"
-      fi
+    cmd_check_omarchy || failed=1
+    if [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]] && command -v hyprctl >/dev/null 2>&1; then
       check_hypr_active_border || failed=1
-    else
-      warn "hyprctl missing or not available outside Hyprland"
     fi
     _lanmouse_doctor || failed=1
     if package_declared kdeconnect; then
@@ -4791,6 +4837,7 @@ main() {
     update) cmd_update "$@" ;;
     apply)  cmd_apply "$@" ;;
     doctor) cmd_doctor "$@" ;;
+    check-omarchy) cmd_check_omarchy ;;
     commands) cmd_commands "$@" ;;
     wallpaper) cmd_wallpaper "$@" ;;
     screen) cmd_screen "$@" ;;
