@@ -333,7 +333,8 @@ for panel = 1, 9 do
 end
 
 -- App launchers.
-bind_exec("ALT + B", "Brave", "uwsm-app -- brave")
+unbind("ALT + B")
+bind_exec("ALT + B", "Default browser", "omarchy-launch-browser")
 bind_exec("ALT + SHIFT + B", "Firefox", "uwsm-app -- firefox")
 
 -- Match Finder's Command+Backspace inside Files: Folio's Delete key moves the

@@ -1,35 +1,125 @@
 {
   "bar": {
+    "background": "opaque",
     "centerAnchor": "omarchy.clock",
     "layout": {
-      "left": [
-        { "id": "jfranco.menu" },
-        { "id": "omarchy.workspaces" },
-        { "id": "evindor.keystroke" }
-      ],
       "center": [
-        { "id": "omarchy.indicators" },
-        { "id": "jfranco.peripherals" },
         {
-          "id": "omarchy.clock",
+          "id": "jfranco.peripherals"
+        },
+        {
           "format": "MMM d h:mm AP",
           "formatAlt": "d MMMM 'W'ww yyyy",
+          "id": "omarchy.clock",
           "verticalFormat": "HH\n—\nmm"
         }
       ],
+      "centerBegin": [
+        {
+          "id": "omarchy.indicators"
+        }
+      ],
+      "centerEnd": [
+        {
+          "cities": [
+            {
+              "name": "New York",
+              "zone": "America/New_York"
+            },
+            {
+              "name": "London",
+              "zone": "Europe/London"
+            },
+            {
+              "name": "Dubai",
+              "zone": "Asia/Dubai"
+            },
+            {
+              "name": "Tokyo",
+              "zone": "Asia/Tokyo"
+            },
+            {
+              "name": "Los Angeles",
+              "zone": "America/Los_Angeles"
+            }
+          ],
+          "id": "omarchy.elsewhen"
+        },
+        {
+          "id": "omarchy.weather"
+        },
+        {
+          "id": "omarchy.system-update"
+        }
+      ],
+      "left": [
+        {
+          "id": "evindor.keystroke"
+        },
+        {
+          "id": "omarchy.workspaces"
+        }
+      ],
       "right": [
-        { "id": "omarchy.tray" },
-        { "id": "omarchy.system-update" },
-        { "id": "omarchy.bluetooth" },
-        { "id": "omarchy.network" },
-        { "id": "omarchy.audio" },
-        { "id": "omarchy.monitor" },
-        { "id": "omarchy.power", "showPercentage": true }
+        {
+          "id": "omarchy.tray"
+        },
+        {
+          "id": "omarchy.camera"
+        },
+        {
+          "id": "omarchy.keyboard-layout"
+        },
+        {
+          "id": "omarchy.agents"
+        },
+        {
+          "barLabels": "inline",
+          "barSensors": "cpu",
+          "id": "crmne.omastats",
+          "modules": "cpu,memory,sensors",
+          "publicIp": false,
+          "refreshSeconds": 2
+        },
+        {
+          "id": "omarchy.bluetooth"
+        },
+        {
+          "id": "omarchy.network"
+        },
+        {
+          "id": "omarchy.mv7plus"
+        },
+        {
+          "id": "omarchy.audio"
+        },
+        {
+          "id": "omarchy.monitor"
+        },
+        {
+          "id": "omarchy.power",
+          "showPercentage": true
+        }
       ]
     },
     "position": "top"
   },
-  "disabledPlugins": ["omarchy.menu"],
-  "plugins": [{ "id": "ehlxr.quickswitch" }],
+  "cloneSourceRestores": [
+    "evindor.keystroke"
+  ],
+  "disabledPlugins": [
+    "omarchy.menu"
+  ],
+  "dock": {
+    "position": "right"
+  },
+  "plugins": [
+    {
+      "id": "crmne.omastats"
+    },
+    {
+      "id": "ehlxr.quickswitch"
+    }
+  ],
   "version": 1
 }

@@ -4,19 +4,13 @@
     "layout": {
       "left": [
         {
-          "id": "jfranco.menu"
+          "id": "evindor.keystroke"
         },
         {
           "id": "omarchy.workspaces"
-        },
-        {
-          "id": "evindor.keystroke"
         }
       ],
       "center": [
-        {
-          "id": "omarchy.indicators"
-        },
         {
           "id": "jfranco.peripherals"
         },
@@ -25,13 +19,13 @@
           "formatAlt": "d MMMM 'W'ww yyyy",
           "id": "omarchy.clock",
           "verticalFormat": "HH\n—\nmm"
-        },
-        {
-          "id": "omarchy.elsewhen"
-        },
-        {
-          "id": "omarchy.keyboard-layout"
-        },
+        }
+      ],
+      "centerBegin": [
+        { "id": "omarchy.indicators" }
+      ],
+      "centerEnd": [
+        { "id": "omarchy.elsewhen" },
         {
           "id": "omarchy.weather"
         },
@@ -47,21 +41,26 @@
           "id": "omarchy.tray",
           "pinned": []
         },
-        {
-          "id": "omarchy.tailscale"
-        },
+        { "id": "omarchy.camera" },
+        { "id": "omarchy.keyboard-layout" },
+        { "id": "omarchy.tailscale" },
         {
           "id": "omarchy.agents"
         },
         {
-          "id": "omarchy.bluetooth"
+          "id": "crmne.omastats",
+          "modules": "cpu,memory,sensors",
+          "barSensors": "cpu",
+          "barLabels": "inline",
+          "publicIp": false,
+          "refreshSeconds": 2
         },
+        { "id": "omarchy.bluetooth" },
         {
           "id": "omarchy.network"
         },
-        {
-          "id": "omarchy.audio"
-        },
+        { "id": "omarchy.mv7plus" },
+        { "id": "omarchy.audio" },
         {
           "id": "omarchy.monitor"
         },
@@ -88,7 +87,7 @@
   ],
   "plugins": [
     {
-      "id": "omarchy.menu"
+      "id": "crmne.omastats"
     },
     {
       "id": "io.github.sirjul1337.lock-explorer",

@@ -13,7 +13,6 @@ lmstudio-bin
 voxtype-bin
 
 # Existing workstation tools and idle policy.
-shellcheck
 hypridle
 vivaldi
 
@@ -27,7 +26,5 @@ edk2-ovmf
 swtpm
 dnsmasq
 spice-gtk
-freerdp
-remmina
 osinfo-db
 dmidecode

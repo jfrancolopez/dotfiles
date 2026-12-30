@@ -1,10 +1,8 @@
 # nox (personal Lenovo T490) pacman packages, on top of global + os-omarchy.
 
-# Run Windows in Docker on demand. Keep standalone RDP clients for other hosts.
+# Run Windows in Docker on demand.
 docker
 docker-compose
-freerdp
-remmina
 
 # Binary Brave browser from Omarchy's signed package repository.
 brave-bin

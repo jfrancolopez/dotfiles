@@ -655,8 +655,6 @@ refresh_omarchy_session() {
 
   if command -v omarchy >/dev/null 2>&1 && pgrep -x quickshell >/dev/null 2>&1; then
     run_refresh_cmd "$dry" "Omarchy shell restarted" omarchy restart shell || true
-  elif systemd_user_unit_active waybar.service; then
-    run_refresh_cmd "$dry" "waybar user service restarted" systemctl --user restart waybar.service || true
   fi
 
   if [[ "$(active_profile)" == "profile-fornax-omarchy" ]] &&
@@ -2940,9 +2938,9 @@ cmd_doctor() {
       printf '  missing: %s\n' "$p"
       missing=$((missing+1))
     fi
-  done < <(desired_packages)
+  done < <(required_packages)
   if [[ $missing -eq 0 ]]; then
-    ok "all declared packages installed"
+    ok "all required packages installed"
   else
     failed=1
   fi
@@ -2961,7 +2959,7 @@ cmd_doctor() {
   fi
 
   if [[ "$(detect_os)" == "omarchy" ]]; then
-    for cmd in ghostty brave firefox atuin zoxide yazi satty tailscale; do
+    for cmd in ghostty zen-browser google-chrome-stable firefox atuin zoxide yazi omasnap tailscale; do
       if command -v "$cmd" >/dev/null 2>&1; then
         ok "$cmd installed"
       else
@@ -2986,13 +2984,15 @@ cmd_doctor() {
     fi
     _lanmouse_doctor || failed=1
     if package_declared kdeconnect; then
-      if systemd_user_unit_active kdeconnectd.service; then
+      if pgrep -x kdeconnectd >/dev/null; then
         ok "kdeconnectd service active"
+        _kdeconnect_cli_doctor || failed=1
+      elif [[ -x /usr/bin/kdeconnectd ]]; then
+        ok "KDE Connect available on demand from Peripheral services"
       else
-        warn "kdeconnectd.service not active; run dotfiles update (or: systemctl --user restart kdeconnectd.service)"
+        warn "kdeconnectd missing; run dotfiles update"
         failed=1
       fi
-      _kdeconnect_cli_doctor || failed=1
     fi
     _clipboard_notify_doctor || failed=1
     info "Wallpaper rotation"
@@ -3079,8 +3079,13 @@ cmd_status() {
     while read -r p; do
       [[ -z "$p" ]] && continue
       if ! _pkg_installed "$p"; then printf '  missing  : %s\n' "$p"; missing_count=$((missing_count+1)); fi
-    done < <(desired_packages)
-    [[ $missing_count -eq 0 ]] && ok "all declared packages installed"
+    done < <(required_packages)
+    [[ $missing_count -eq 0 ]] && ok "all required packages installed"
+    if [[ "$os" == omarchy ]]; then
+      while read -r p; do
+        if ! _pkg_installed "$p"; then printf '  optional AUR: %s\n' "$p"; fi
+      done < <(desired_aur_packages)
+    fi
   fi
 
   info "Sync tools"
@@ -3096,8 +3101,13 @@ cmd_status() {
   else
     _command_status ghostty
   fi
-  if [[ "$os" != "macos" ]]; then
-    _command_status brave
+  if [[ "$os" == omarchy ]]; then
+    _command_status zen-browser
+    _command_status google-chrome-stable
+    if package_declared brave-bin; then _command_status brave; fi
+    if command -v omarchy-default-browser >/dev/null; then
+      printf '  default browser: %s\n' "$(omarchy-default-browser)"
+    fi
   fi
   _command_status firefox
   if [[ -r "$HOME/.oh-my-zsh/oh-my-zsh.sh" ]]; then
@@ -3138,7 +3148,7 @@ cmd_status() {
       _tailscaled_daemon_status
       _lanmouse_status
       _kdeconnect_status
-      _kdeconnect_devices_status
+      if pgrep -x kdeconnectd >/dev/null; then _kdeconnect_devices_status; fi
       _clipboard_notify_status
       _omarchy_shell_status
       ;;
@@ -3913,8 +3923,7 @@ _kdeconnect_status() {
   if pgrep -x kdeconnectd >/dev/null 2>&1; then
     printf '  kdeconnect (clipboard): running\n'
   else
-    printf '  kdeconnect (clipboard): not running\n'
-    printf '  next step: dotfiles update\n'
+    printf '  kdeconnect (clipboard): stopped (on demand from Peripheral services)\n'
   fi
 }
 
@@ -4704,25 +4713,9 @@ _omarchy_shell_status() {
   printf '  omarchy shell: not running\n'
 }
 
-_waybar_status() {
-  if pgrep -x waybar >/dev/null 2>&1; then
-    printf '  waybar: running (process)\n'
-    return 0
-  fi
-  if command -v systemctl >/dev/null 2>&1 && systemctl --user list-unit-files waybar.service --no-legend 2>/dev/null | grep -q '^waybar\.service'; then
-    if systemctl --user is-active --quiet waybar.service 2>/dev/null; then
-      printf '  waybar: running (systemd user service)\n'
-    else
-      printf '  waybar: not running (systemd user service inactive)\n'
-    fi
-  else
-    printf '  waybar: not running (no systemd user service detected; Omarchy may launch it as a process)\n'
-  fi
-}
-
 expected_hypr_active_border() {
-  local file="$DOTFILES_DIR/stow/os-omarchy/hyprland/.config/hypr/conf.d/99-personal.conf"
-  sed -n 's/^[[:space:]]*col\.active_border[[:space:]]*=[[:space:]]*//p' "$file" 2>/dev/null | tail -n 1
+  local file="$DOTFILES_DIR/stow/os-omarchy/hyprland/.config/hypr/dotfiles/looknfeel.lua"
+  sed -n 's/^[[:space:]]*active_border[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' "$file" | tail -n 1
 }
 
 check_hypr_active_border() {
@@ -4731,7 +4724,9 @@ check_hypr_active_border() {
   expected_hex="$(printf '%s\n' "$expected" | tr '[:upper:]' '[:lower:]' | sed -n 's/.*rgba(\([0-9a-f]\{6,8\}\)).*/\1/p')"
   live="$(hyprctl getoption general:col.active_border 2>/dev/null || true)"
   live_lower="$(printf '%s\n' "$live" | tr '[:upper:]' '[:lower:]')"
-  if [[ -n "$expected_hex" && "$live_lower" == *"$expected_hex"* ]]; then
+  # Lua uses RRGGBBAA; hyprctl gradient data uses AARRGGBB.
+  if [[ -n "$expected_hex" && "$live_lower" == *"$expected_hex"* ]] ||
+    [[ ${#expected_hex} == 8 && "$live_lower" == *"${expected_hex:6:2}${expected_hex:0:6}"* ]]; then
     ok "active border color matches expected green ($expected)"
     return 0
   fi

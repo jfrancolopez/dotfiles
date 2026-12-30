@@ -18,13 +18,14 @@ packs, logs, and machine-local credentials do not live in this repo.
 Bootstrap is for the first run on a new machine. It clones `~/dotfiles`,
 installs prerequisites, installs Oh My Zsh, links `~/.local/bin/dotfiles`, and
 runs `dotfiles update`. It is safe to rerun. Existing config is never silently
-overwritten: pick the recommended backup option and files land in
-`~/.dotfiles-backup/YYYY-MM-DD-HHMMSS/`.
+overwritten: choose backup once and files land in
+`~/.dotfiles-backup/YYYY-MM-DD-HHMMSS-PID/`.
 
 ### Omarchy desktop
 
 Set the hostname first so the right profile is selected (current profiles:
-`nox`, `fornax`).
+`nox`, `fornax`, [lux](profiles/lux.md)).
+Choose **1** at the conflict prompt to back up local files once for all layers.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/jfrancolopez/dotfiles/refs/heads/main/scripts/bootstrap.sh | bash
@@ -32,6 +33,9 @@ exec zsh
 dotfiles status
 dotfiles doctor
 ```
+
+Finish the [post-bootstrap checklist](first-time-setup.md#4-manual-post-bootstrap-steps),
+including [Zen](zen.md), [Espanso](espanso.md) and private logins.
 
 ### Mac
 
@@ -81,7 +85,7 @@ Omarchy desktop window-manager shortcuts are documented in
 Local Ollama/OpenCode workflow: [`local-llm.md`](local-llm.md). For leaving
 fornax online safely: [`fornax-away-mode.md`](fornax-away-mode.md).
 
-Shared Omarchy Espanso snippets and GUI editing: [`espanso.md`](espanso.md).
+Espanso installation and private snippets: [`espanso.md`](espanso.md).
 
 Fallback if PATH is broken:
 
@@ -121,7 +125,7 @@ validation.
 Omarchy bootstrap installs only configured repository packages. It lists
 optional AUR packages without installing an AUR helper or building software.
 Use Omarchy's AUR menu for reviewed installs and approve source builds
-separately. Use Omarchy's native browser installer for Zen or Brave.
+separately. Chrome and [Zen](zen.md) come from Omarchy's signed repository.
 
 ## Public and private settings
 
@@ -198,28 +202,28 @@ Omarchy only:
 ```bash
 hyprctl configerrors
 hyprctl monitors
-command -v ghostty firefox atuin zoxide yazi satty tailscale
+command -v ghostty zen-browser google-chrome-stable firefox atuin zoxide yazi omasnap tailscale
 ```
 
 Repo checks after editing scripts or packages:
 
 ```bash
 shellcheck -x bootstrap.sh scripts/*.sh scripts/lib/*.sh
-scripts/validate-profiles.sh
+DOTFILES_FULL_HOOK=1 scripts/validate-bootstrap.sh
+./bootstrap.sh --dry-run --profile profile-lux-omarchy
 ./bootstrap.sh --dry-run --profile profile-fornax-omarchy
 ./bootstrap.sh --dry-run --profile profile-nox-omarchy
 DOTFILES_BOOTSTRAP_OS=debian ./bootstrap.sh --dry-run --minimal
 ```
-
-Walker is an Omarchy default app launcher; this repo does not install, stow,
-or configure it.
 
 ## All Docs
 
 Setup and rebuild:
 
 - [`first-time-setup.md`](first-time-setup.md) — new Omarchy machine walkthrough.
-- [`first-time-system.md`](first-time-system.md) — OS install steps before bootstrap.
+- [`profiles/lux.md`](profiles/lux.md) — Surface Pro 7 touch, cameras and recovery.
+- [`zen.md`](zen.md) — browser shortcuts and portable startup settings.
+- [`espanso.md`](espanso.md) — optional Wayland text expansion.
 - [`macos-first-time-setup.md`](macos-first-time-setup.md) — new Mac walkthrough.
 - [`macos-personal.md`](macos-personal.md) — personal Mac specifics.
 - [`server-minimal.md`](server-minimal.md) — headless Debian/Ubuntu servers, hardening, work vs personal.

@@ -173,7 +173,7 @@ if command -v stow >/dev/null 2>&1; then
     ln -s "$retired_widget_source" "$retired_widget_target"
     output="$(stow_one_package os-omarchy omarchy --no --verbose)" ||
       fail 'dry run rejected the obsolete system-stats widget symlink'
-    [[ -L "$retired_widget_target" && "$output" == *'WOULD RETIRE: obsolete system-stats symlink'* ]] ||
+    [[ -L "$retired_widget_target" && "$output" == *'WOULD RETIRE: obsolete Stow symlink'* ]] ||
       fail 'dry run changed or failed to report the obsolete system-stats widget symlink'
     stow_one_package os-omarchy omarchy ||
       fail 'OmaStats package did not retire the old system-stats widget symlink'
@@ -187,7 +187,7 @@ if command -v stow >/dev/null 2>&1; then
     ln -s "$retired_stats_source" "$retired_stats_script"
     output="$(stow_one_package os-omarchy scripts --no --verbose)" ||
       fail 'dry run rejected the obsolete system-stats command symlink'
-    [[ -L "$retired_stats_script" && "$output" == *'WOULD RETIRE: obsolete system-stats symlink'* ]] ||
+    [[ -L "$retired_stats_script" && "$output" == *'WOULD RETIRE: obsolete Stow symlink'* ]] ||
       fail 'dry run changed or failed to report the obsolete system-stats command symlink'
     stow_one_package os-omarchy scripts ||
       fail 'scripts package did not retire the obsolete system-stats command symlink'

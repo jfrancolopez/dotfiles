@@ -284,17 +284,25 @@ else
   failed=1
 fi
 
-for profile in profile-fornax-omarchy profile-nox-omarchy profile-lux-omarchy; do
+for profile_dir in "$repo_dir"/stow/profile-*-omarchy; do
+  profile="${profile_dir##*/}"
   shell_config="$repo_dir/stow/$profile/omarchy/.config/omarchy/shell.json"
   if [[ -f "$shell_config" ]] &&
     jq -e '
-      any(.bar.layout[][]?; .id == "jfranco.peripherals") and
-      any(.bar.layout[][]?; .id == "evindor.keystroke") and
+      .bar.layout.left[0].id == "evindor.keystroke" and
+      any(.bar.layout.centerBegin[]; .id == "omarchy.indicators" and .alwaysShow != true) and
+      .bar.layout.center[0].id == "jfranco.peripherals" and
+      .bar.layout.center[1].id == "omarchy.clock" and
+      (["omarchy.weather","omarchy.elsewhen","omarchy.system-update"] - [.bar.layout.centerEnd[].id] == []) and
+      (["omarchy.agents","omarchy.camera","omarchy.keyboard-layout","omarchy.tray","omarchy.network","omarchy.audio","omarchy.bluetooth","omarchy.monitor","omarchy.power","omarchy.mv7plus"] - [.bar.layout.right[].id] == []) and
+      any(.bar.layout.right[]; .id == "crmne.omastats" and .modules == "cpu,memory,sensors" and
+        .barSensors == "cpu" and .barLabels == "inline" and .publicIp == false) and
+      any(.plugins[]; .id == "crmne.omastats") and
       any(.plugins[]?; .id == "ehlxr.quickswitch") and
       any(.bar.layout[][]?; .id == "omarchy.clock" and
         .format == "MMM d h:mm AP" and (.formatAlt | startswith("d MMMM")))
     ' "$shell_config" >/dev/null; then
-    printf 'ok %s tracks its Fornax clock, launcher, switcher, and peripheral widget\n' "$profile"
+    printf 'ok %s: Omarchy bar, hover indicators, launcher and OmaStats\n' "$profile"
   else
     printf 'bad %s is missing managed Omarchy shell preferences\n' "$profile" >&2
     failed=1
@@ -315,20 +323,6 @@ if [[ -f "$stats_plugin/manifest.json" ]] &&
   fi
 else
   printf 'bad old system-stats widget remains or OmaStats snapshot is missing\n' >&2
-  failed=1
-fi
-
-nox_shell="$repo_dir/stow/profile-nox-omarchy/omarchy/.config/omarchy/shell.json"
-if jq -e '
-  any(.bar.layout[][]?; .id == "crmne.omastats" and
-    .modules == "cpu,memory,sensors" and .barSensors == "cpu" and
-    .barLabels == "inline" and .publicIp == false) and
-  any(.plugins[]?; .id == "crmne.omastats")
-' "$nox_shell" >/dev/null &&
-  ! grep -Fq 'jfranco.system-stats' "$repo_dir/stow/profile-fornax-omarchy/omarchy/.config/omarchy/shell.json"; then
-  printf 'ok NOX uses OmaStats for CPU, memory, and CPU temperature; Fornax old stats removed\n'
-else
-  printf 'bad NOX OmaStats bar config or Fornax stats removal\n' >&2
   failed=1
 fi
 

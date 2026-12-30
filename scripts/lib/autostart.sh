@@ -106,8 +106,9 @@ autostart_hypr_execs_from_file() {
   [[ -f "$file" ]] || return 0
   while IFS= read -r line || [[ -n "$line" ]]; do
     line="$(autostart_strip "${line%%#*}")"
-    if [[ "$line" == exec-once\ =* ]]; then
-      cmd="$(autostart_strip "${line#exec-once =}")"
+    if [[ "$line" == 'o.exec_on_start("'*'")' ]]; then
+      cmd="${line#'o.exec_on_start("'}"
+      cmd="${cmd%'")'}"
     elif [[ "$line" == 'o.exec_on_start([=['*']=])' ]]; then
       cmd="${line#'o.exec_on_start([=['}"
       cmd="${cmd%']=])'}"
@@ -123,8 +124,7 @@ autostart_hypr_managed_execs() {
   while read -r layer; do
     [[ -n "$layer" ]] || continue
     for file in \
-      "$DOTFILES_DIR/stow/$layer"/*/.config/hypr/*.conf \
-      "$DOTFILES_DIR/stow/$layer"/*/.config/hypr/conf.d/*.conf \
+      "$DOTFILES_DIR/stow/$layer"/*/.config/hypr/dotfiles/autostart.lua \
       "$DOTFILES_DIR/stow/$layer"/*/.config/hypr/*.lua; do
       [[ -f "$file" ]] || continue
       autostart_hypr_execs_from_file "$file"
@@ -134,7 +134,7 @@ autostart_hypr_managed_execs() {
 
 autostart_hypr_live_execs() {
   local file
-  for file in "$HOME/.config/hypr/autostart.conf" "$HOME/.config/hypr/conf.d"/*.conf "$HOME/.config/hypr/profile.lua"; do
+  for file in "$HOME"/.config/hypr/{autostart,dotfiles/autostart,profile}.lua; do
     [[ -f "$file" ]] || continue
     while read -r cmd; do
       [[ -n "$cmd" ]] && printf '%s\t%s\n' "$file" "$cmd"

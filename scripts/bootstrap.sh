@@ -553,23 +553,23 @@ apply_bootstrap_shell_config() {
       "Fix bootstrap prerequisites, then rerun bootstrap."
   fi
 
+  local stow_policy=""
   export DOTFILES_STOW_CONFLICTS="${DOTFILES_STOW_CONFLICTS:-backup}"
-  (
-    info() { say "$*"; }
-    have_tty() { [[ -r /dev/tty && -w /dev/tty ]] && { : </dev/tty >/dev/tty; } 2>/dev/null; }
-    # shellcheck source=scripts/lib/stow.sh
-    . "$DOTFILES_DIR/scripts/lib/stow.sh"
-    for pkg in bash shell zsh scripts; do
-      [[ -d "$DOTFILES_DIR/stow/global/$pkg" ]] || continue
-      info "stow bootstrap package: global/$pkg"
-      if [[ $DRY_RUN -eq 1 ]]; then
-        stow_one_package global "$pkg" --no --verbose || failed=1
-      else
-        stow_one_package global "$pkg" || failed=1
-      fi
-    done
-    exit "$failed"
-  )
+  # shellcheck source=scripts/lib/common.sh
+  . "$DOTFILES_DIR/scripts/lib/common.sh"
+  # shellcheck source=scripts/lib/stow.sh
+  . "$DOTFILES_DIR/scripts/lib/stow.sh"
+  for pkg in bash shell zsh scripts; do
+    [[ -d "$DOTFILES_DIR/stow/global/$pkg" ]] || continue
+    info "stow bootstrap package: global/$pkg"
+    if [[ $DRY_RUN -eq 1 ]]; then
+      stow_one_package global "$pkg" --no --verbose || failed=1
+    else
+      stow_one_package global "$pkg" || failed=1
+    fi
+  done
+  if [[ "$stow_policy" == backup ]]; then export DOTFILES_STOW_CONFLICTS=backup; fi
+  return "$failed"
 }
 
 # 1. clone or update
@@ -641,6 +641,11 @@ install_oh_my_zsh_plugin zsh-autosuggestions https://github.com/zsh-users/zsh-au
 install_oh_my_zsh_plugin zsh-syntax-highlighting https://github.com/zsh-users/zsh-syntax-highlighting.git
 install_powerlevel10k
 
+if [[ "$(detect_bootstrap_os)" == omarchy && -z "${DOTFILES_STOW_CONFLICTS:-}" ]]; then
+  choose_omarchy_conflicts
+fi
+export DOTFILES_BACKUP_DIR="${DOTFILES_BACKUP_DIR:-$HOME/.dotfiles-backup/$(date +%Y-%m-%d-%H%M%S)-$$}"
+
 # 4. Stow only shell/CLI config before the longer package/update phase so a new
 # terminal cannot fall into zsh-newuser-install on fresh installs. Full layer
 # stow happens after pacman and AUR packages are handled by `dotfiles update`.
@@ -661,6 +666,11 @@ if [[ $DRY_RUN -eq 1 ]]; then
   fi
 else
   DOTFILES_ASSUME_YES=1 DOTFILES_STOW_CONFLICTS="${DOTFILES_STOW_CONFLICTS:-backup}" "$DOTFILES_DIR/scripts/dotfiles" update
+  if [[ "$(detect_bootstrap_os)" == omarchy ]] && command -v zen-browser >/dev/null &&
+    command -v omarchy-default-browser >/dev/null && [[ "$(omarchy-default-browser)" != zen ]]; then
+    say "Setting Zen as the default browser"
+    omarchy default browser zen || warn "Set the default in your desktop session: omarchy default browser zen"
+  fi
 fi
 }
 
@@ -678,6 +688,15 @@ bootstrap_summary() {
   printf '  managed shell config applied\n'
   printf '  packages checked and stow applied\n'
   printf '\nNeeds manual action:\n'
+  if [[ "$(detect_bootstrap_os)" == omarchy ]]; then
+    printf '  Zen: launch once, quit, then run %s/scripts/zen-profile apply (docs/zen.md)\n' "$DOTFILES_DIR"
+    if ! command -v espanso >/dev/null; then
+      printf '  Optional Espanso: review espanso-wayland in the AUR, then follow %s/docs/espanso.md\n' "$DOTFILES_DIR"
+    fi
+    if [[ "$host_upper" == LUX ]]; then
+      printf '  Surface kernel, touch and camera checks: %s/docs/profiles/lux.md\n' "$DOTFILES_DIR"
+    fi
+  fi
   if [ "$(detect_bootstrap_os)" = "macos" ]; then
     printf "  Tailscale: if this profile installs it, run sudo \"\$(brew --prefix)/bin/tailscaled\" install-system-daemon && tailscale up\n"
     printf '  macOS Accessibility: System Settings -> Privacy & Security -> Accessibility; enable AeroSpace, borders, Rectangle, Raycast, and LinearMouse\n'
@@ -734,12 +753,21 @@ reexec_with_modern_bash() {
       "Run: brew install bash, then rerun bootstrap."
 }
 
+choose_omarchy_conflicts() {
+  local choice
+  export DOTFILES_STOW_CONFLICTS=skip
+  if [[ "$DRY_RUN" == 0 ]] && { : </dev/tty >/dev/tty; } 2>/dev/null; then
+    printf '\nExisting files across ALL dotfiles layers:\n  1) Back up conflicts and use repo versions for this run\n  2) Review each package\n  3) Skip conflicts and stop at preflight\nSelection [3]: ' >/dev/tty
+    IFS= read -r choice </dev/tty || return 0
+    case "$choice" in
+      1) export DOTFILES_STOW_CONFLICTS=backup ;;
+      2) export DOTFILES_STOW_CONFLICTS=ask ;;
+    esac
+  fi
+}
+
 main() {
   require_minimal_target
-  if [[ "$(detect_bootstrap_os)" == omarchy ]]; then
-    # Existing Omarchy files need a reviewed merge before taking ownership.
-    export DOTFILES_STOW_CONFLICTS="${DOTFILES_STOW_CONFLICTS:-skip}"
-  fi
   install_bootstrap_prereqs
   reexec_with_modern_bash "$@"
   # Server-migration logic only: run the legacy rescue for --minimal runs or

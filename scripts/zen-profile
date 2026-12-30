@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# Import only reviewed shortcuts, or install the shared Zen settings.
+set -euo pipefail
+die() { printf '%s\n' "$*" >&2; exit 1; }
+shared="$(dirname "$(realpath "$0")")/../stow/os-omarchy/zen/.config/dotfiles/zen"
+shared="$(realpath "$shared")"
+case "${1:-}" in
+  capture-keys|apply) ;;
+  *) die "Usage: scripts/zen-profile {capture-keys|apply} [profile-directory]" ;;
+esac
+profile="${2:-}"
+if [[ -z "$profile" ]]; then
+  base="${XDG_CONFIG_HOME:-$HOME/.config}/zen"
+  [[ -f "$base/profiles.ini" ]] || base="$HOME/.zen"
+  [[ -f "$base/profiles.ini" ]] || die "Launch Zen once, then quit it."
+  mapfile -t paths < <(awk '/^\[/{install = /^\[Install/} install && /^Default=/{sub(/^Default=/,""); sub(/\r$/,""); print}' "$base/profiles.ini" | sort -u)
+  [[ ${#paths[@]} == 1 ]] || die "Specify the profile directory from about:profiles."
+  profile="${paths[0]}"
+  [[ "$profile" == /* ]] || profile="$base/$profile"
+fi
+[[ -f "$profile/prefs.js" ]] || die "Invalid Zen profile: $profile"
+[[ ! -L "$profile/lock" && ! -e "$profile/lock" ]] || die "Quit Zen first (profile locked)."
+printf 'Profile: %s\n' "$profile"
+
+check_keys() {
+  jq -e 'type == "object" and length > 0 and
+    all(.[]; type == "object" and
+      (keys - ["modifiers","key","keycode","zen-website-conflict"] == []) and
+      all(.[]; type == "string"))' "$1" >/dev/null ||
+    die "No compatible customKeys.json. Check about:keyboard and your Zen version."
+}
+
+if [[ "$1" == capture-keys ]]; then
+  check_keys "$profile/customKeys.json"
+  sources=("$profile/customKeys.json")
+  dest="$shared"
+else
+  sources=("$shared/user.js")
+  if [[ -f "$shared/customKeys.json" ]]; then
+    check_keys "$shared/customKeys.json"
+    sources+=("$shared/customKeys.json")
+  fi
+  dest="$profile"
+fi
+for src in "${sources[@]}"; do
+  target="$dest/${src##*/}"
+  [[ ! -L "$target" ]] || die "Refusing to replace a symlink: $target"
+  if [[ -e "$target" ]]; then
+    [[ -f "$target" ]] || die "Unexpected target: $target"
+    if cmp -s "$src" "$target"; then continue; fi
+    printf 'Back up and replace %s? [y/N] ' "$target" >/dev/tty
+    read -r answer </dev/tty
+    [[ "$answer" == [yY] ]] || die "Cancelled."
+    (umask 077; mkdir -p "$HOME/.dotfiles-backup")
+    backup="$(mktemp -d "$HOME/.dotfiles-backup/zen.XXXXXXXX")"
+    cp -- "$target" "$backup/"
+    printf 'Backup: %s\n' "$backup"
+  fi
+  install -m 600 -- "$src" "$target"
+  printf 'Copied %s\n' "$target"
+done

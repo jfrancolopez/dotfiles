@@ -1,1 +1,7 @@
 # Surface kernel and IPTS support are maintained separately on lux.
+# See docs/profiles/lux.md before installing the third-party kernel.
+libcamera
+libcamera-ipa
+libcamera-tools
+pipewire-libcamera
+v4l-utils

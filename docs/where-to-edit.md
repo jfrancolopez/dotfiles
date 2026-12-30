@@ -12,10 +12,10 @@ change true everywhere it should apply.
 | Global Git ignore | `stow/global/git/.gitignore_global` |
 | tmux | `stow/global/tmux/.tmux.conf` |
 | SSH client config | `stow/global/ssh/.ssh/config` |
-| Hyprland keybinds (all Omarchy machines) | `stow/os-omarchy/hyprland/.config/hypr/bindings.lua` |
-| Hyprland look/feel (all Omarchy machines) | `stow/os-omarchy/hyprland/.config/hypr/looknfeel.lua` |
+| Hyprland keybinds (all Omarchy machines) | `stow/os-omarchy/hyprland/.config/hypr/dotfiles/bindings.lua` |
+| Hyprland look/feel (all Omarchy machines) | `stow/os-omarchy/hyprland/.config/hypr/dotfiles/looknfeel.lua` |
 | Optional ALT-as-SUPER on one Omarchy machine | `stow/profile-<hostname>-omarchy/hyprland/.config/hypr/input.lua` |
-| Waybar | `stow/os-omarchy/waybar/.config/waybar/` |
+| Zen settings and shortcuts | [Zen profile workflow](zen.md) |
 | Ghostty terminal style/shortcuts | `stow/global/ghostty/.config/ghostty/config` |
 | Alacritty terminal style/shortcuts | `stow/global/alacritty/.config/alacritty/alacritty.toml` |
 | Terminal font overrides for one machine | `stow/profile-<hostname>-<os>/{ghostty,alacritty}/.config/<terminal>/profile-overrides*` |

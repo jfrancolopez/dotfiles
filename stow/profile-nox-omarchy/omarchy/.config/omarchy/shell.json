@@ -63,9 +63,8 @@
         {
           "id": "omarchy.tray"
         },
-        {
-          "id": "omarchy.keyboard-layout"
-        },
+        { "id": "omarchy.camera" },
+        { "id": "omarchy.keyboard-layout" },
         {
           "id": "omarchy.agents"
         },

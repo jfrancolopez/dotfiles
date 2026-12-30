@@ -38,6 +38,10 @@ fi
 
 mkdir -p "$tmp_dir/bin" "$tmp_dir/home" "$tmp_dir/pacman-state" "$tmp_dir/pacman-sync"
 
+# Do not read or change the test runner's real browser preference.
+printf '#!/bin/sh\necho zen\n' >"$tmp_dir/bin/omarchy-default-browser"
+chmod +x "$tmp_dir/bin/omarchy-default-browser"
+
 cat >"$tmp_dir/bin/sudo" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail

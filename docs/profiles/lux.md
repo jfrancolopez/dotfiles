@@ -1,39 +1,40 @@
 # lux — Surface Pro 7
 
-## Before bootstrap
+## Surface Pro 7 rebuild
 
-The initial Omarchy 4.6.3-1 install already booted a `-surface` kernel and
-exposed IPTS and iptsd touch and stylus devices. On a rebuild, verify these
-separately. This profile does not install drivers or change the bootloader.
-
-```bash
-hostname -s
-uname -r
-hyprctl monitors
-hyprctl devices
-hyprctl configerrors
-```
-
-Confirm `lux`, `eDP-1` at 2736×1824 and scale 2, and the Type Cover touchpad.
-Test Wi-Fi, Bluetooth, audio, touch, cover detach/reattach, lock and
-suspend/resume before changing anything. Save work before testing suspend.
-Record any failures for comparison after setup.
-
-Once the profile is on `main`, check the published files from a fresh home:
+Lux uses the third-party **linux-surface** repository. Follow the
+[upstream Arch instructions](https://github.com/linux-surface/linux-surface/wiki/Installation-and-Setup#arch)
+to verify the signing key and add the signed repository. The observed
+server is `https://pkg.surfacelinux.com/arch/`. Keep `linux-omarchy` and
+its boot entry as a fallback. After normal system upgrades:
 
 ```bash
-git clone https://github.com/jfrancolopez/dotfiles.git ~/dotfiles
-cd ~/dotfiles
-test -f stow/profile-lux-omarchy/hyprland/.config/hypr/monitors.lua
-scripts/dotfiles status
+pacman -Si linux-surface linux-surface-headers iptsd
+sudo pacman -S --needed linux-surface linux-surface-headers iptsd
+bootctl list
 ```
 
-Stop if the file is missing or the layers aren't `global`, `os-omarchy`,
-`profile-lux-omarchy`. If Stow is installed, preview with
-`scripts/dotfiles apply --dry-run`. Review conflicts, especially any existing
-`monitors.lua` or `shell.json` customizations. Follow the
-[bootstrap instructions](../first-time-setup.md#2-run-bootstrap) and choose
-the backup option for conflicts.
+Check that Omarchy's boot sync created both images before rebooting.
+Select the Surface entry and confirm `uname -r` ends in `-surface`.
+Omarchy installs the Type Cover initramfs drop-in
+`/etc/mkinitcpio.conf.d/surface_device_modules.conf`. IPTSd starts per
+device. No fixed hidraw device number or boot default belongs in Git.
+
+The Lux package layer installs the libcamera tools, IPA, PipeWire bridge
+and V4L utilities even without the third-party repository. After login:
+
+```bash
+systemctl list-units 'iptsd@*'
+cam -l
+wpctl status
+```
+
+Expect an active IPTSd instance, front and back cameras and an OV7251
+sensor. Check touch, pen and video in a local preview. Enumeration alone
+doesn't verify video quality. Lux also had `v4l2loopback-dkms` and
+`v4l2loopback-utils` installed, with no persistent bridge found. Keep
+these optional: DKMS builds modules and a virtual camera needs a producer.
+If the new kernel fails, select the stock Omarchy entry at boot.
 
 ## Verify and recover
 
@@ -42,9 +43,11 @@ dotfiles status
 hyprctl reload
 hyprctl configerrors
 hyprctl monitors
+hyprctl devices
 ```
 
-Expect no config errors. Repeat the hardware checks. Physical Alt acts as
+Expect `profile-lux-omarchy`, no config errors, and `eDP-1` at 2736×1824
+and scale 2. Check Wi-Fi, Bluetooth, audio and suspend/resume. Physical Alt acts as
 Super and physical Super acts as Alt only on the Type Cover. Check both
 after reattaching it. The profile keeps Omarchy's power management, adds touchpad
 preferences and uses automatic external monitor scaling. It adds no rotation

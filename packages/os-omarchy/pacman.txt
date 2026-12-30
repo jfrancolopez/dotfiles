@@ -1,5 +1,6 @@
 # Omarchy (Arch) packages installed via pacman on top of global/pacman.txt.
 ca-certificates
+shellcheck
 atuin
 networkmanager
 tailscale
@@ -8,6 +9,10 @@ iw
 ghostty
 alacritty
 firefox
+zen-browser-bin
+google-chrome
+freerdp
+remmina
 zoxide
 yazi
 socat

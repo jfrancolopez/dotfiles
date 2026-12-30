@@ -9,6 +9,7 @@ bash_syntax_scripts=(
   "$repo_dir/bootstrap.sh"
   "$repo_dir/scripts/bootstrap.sh"
   "$repo_dir/scripts/dotfiles"
+  "$repo_dir/scripts/zen-profile"
   "$repo_dir/scripts/validate-bootstrap.sh"
   "$repo_dir/scripts/validate-profiles.sh"
   "$repo_dir/scripts/lib/autostart.sh"
@@ -18,10 +19,13 @@ bash_syntax_scripts=(
   "$repo_dir/tests/bootstrap-first-run.sh"
   "$repo_dir/tests/legacy-ssh-migration.sh"
   "$repo_dir/tests/package-bootstrap.sh"
+  "$repo_dir/tests/stow-conflicts.sh"
+  "$repo_dir/tests/omarchy-rebuild.sh"
   "$repo_dir/.githooks/pre-commit"
 )
 
 shellcheck_scripts=(
+  "$repo_dir/scripts/zen-profile"
   "$repo_dir/bootstrap.sh"
   "$repo_dir/scripts/bootstrap.sh"
   "$repo_dir/scripts/validate-bootstrap.sh"
@@ -37,8 +41,9 @@ run_step() {
   if "$@" >"$output" 2>&1; then
     printf 'ok\n'
     return 0
+  else
+    status=$?
   fi
-  status=$?
   sed 's/^/  /' "$output" >&2
   printf 'fail: %s failed\n' "$label" >&2
   return "$status"
@@ -53,7 +58,7 @@ requires_bootstrap_fixture() {
   [[ "${DOTFILES_FULL_HOOK:-0}" == "1" ]] && return 0
   while IFS= read -r path; do
     case "$path" in
-      bootstrap.sh|scripts/bootstrap.sh|scripts/dotfiles|scripts/lib/*|tests/bootstrap*|packages/*|profiles/*|stow/global/scripts/*)
+      bootstrap.sh|scripts/bootstrap.sh|scripts/dotfiles|scripts/lib/*|tests/bootstrap*|tests/omarchy-rebuild.sh|tests/stow-conflicts.sh|packages/*|stow/profile-*-omarchy/*|stow/os-omarchy/*|stow/global/scripts/*)
         return 0
         ;;
     esac
@@ -70,13 +75,21 @@ bootstrap_clean_dry_run() {
     bash "$repo_dir/scripts/bootstrap.sh" --dry-run
 }
 
-run_step "bash syntax" bash -n "${bash_syntax_scripts[@]}"
+check_syntax() {
+  local file
+  for file in "$@"; do bash -n "$file" || return 1; done
+}
+
+run_step "bash syntax" check_syntax "${bash_syntax_scripts[@]}"
 run_step "shellcheck" shellcheck -x "${shellcheck_scripts[@]}"
 run_step "validate profiles" "$repo_dir/scripts/validate-profiles.sh"
 
 printf '==> bootstrap fixture\n'
 if requires_bootstrap_fixture; then
   run_step "bootstrap clean dry-run" bootstrap_clean_dry_run
+  run_step "stow conflict handling" bash "$repo_dir/tests/stow-conflicts.sh"
+  run_step "package policies and migrations" bash "$repo_dir/tests/package-bootstrap.sh"
+  run_step "clean Omarchy homes and repeat apply" bash "$repo_dir/tests/omarchy-rebuild.sh"
   run_step "bootstrap first-run fixture" "$repo_dir/tests/bootstrap-first-run.sh"
   run_step "legacy ssh migration fixture" "$repo_dir/tests/legacy-ssh-migration.sh"
 else

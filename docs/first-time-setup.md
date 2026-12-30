@@ -1,4 +1,9 @@
-# First-time setup
+# Fresh Omarchy 4 installation
+
+Before wiping a machine, verify your [recovery pack](recovery-pack.md) and
+back up personal files, private Espanso YAML and unsynced browser data.
+Capture [Zen shortcut overrides](zen.md) on the source machine before
+reinstalling. Commit and push any reviewed changes you want to restore.
 
 ## 1. Choose the hostname
 
@@ -9,11 +14,13 @@ Examples:
 
 ```bash
 hostname -s
-# nox, fornax, domu-core, ...
+# lux, nox or fornax
 ```
 
-For the Surface Pro 7 named `lux`, follow the [Surface preflight](profiles/lux.md)
-before bootstrap.
+Set the correct name during installation, before launching Chrome. If needed,
+run `sudo hostnamectl set-hostname lux` (substitute the actual name) and
+reboot. Unknown hostnames get only the global and OS layers. Complete any
+pending Omarchy system update before installing packages.
 
 ## 2. Run bootstrap
 
@@ -26,34 +33,62 @@ ordered Stow layers, and links `scripts/dotfiles` to `~/.local/bin/dotfiles`.
 It installs the bootstrap prerequisites (`git`, `stow`, `bash`, `curl`, `zsh`)
 and Oh My Zsh before Stow runs.
 
-Walker is an Omarchy default app launcher. This repo does not install, stow, or
-configure Walker.
-
-If bootstrap hits local config conflicts, choose the recommended
-`backup existing files and stow repo version` option. Backups are written under
-`~/.dotfiles-backup/YYYY-MM-DD-HHMMSS/`.
+On Omarchy, choose **1** once to back up all conflicting files and use
+the repo versions, **2** to review packages, or **3** to skip conflicts
+(default, also used without a terminal). Unresolved conflicts can stop
+bootstrap before package installation. In a later `dotfiles update` or
+`dotfiles apply`, **4** backs up this and all remaining conflicts.
+Backups go under `~/.dotfiles-backup/YYYY-MM-DD-HHMMSS-PID/`.
+Bootstrap selects [Zen](zen.md) as the default browser. It already runs
+`dotfiles update`. No second update is needed after a successful run.
 
 If the shell cannot find `dotfiles` after an interrupted bootstrap, use the
 source checkout directly:
 
 ```bash
 ~/dotfiles/scripts/dotfiles status
-~/dotfiles/scripts/dotfiles update
+~/dotfiles/scripts/dotfiles update --dry-run
 ```
 
 ## 3. Verify
 
 ```bash
-dotfiles status
+exec zsh -l
 ```
 
-Confirm the hostname, OS, and active layers. For this work Lenovo, the active
-profile should be `profile-fornax-omarchy`. For the personal T490 named `nox`,
-the active profile should be `profile-nox-omarchy`.
+In the new shell:
+
+```bash
+dotfiles status
+dotfiles doctor
+hyprctl configerrors
+omarchy default browser
+```
+
+Expect `global`, `os-omarchy`, then `profile-<hostname>-omarchy`, a clean
+Stow plan, no Hyprland errors and `zen`. If interrupted, review the plan
+and run `dotfiles update`. For modified files, inspect `git diff` before
+pulling. An optional AUR listing is expected.
+
+The Keystroke launcher uses the Omarchy logo. Hover just left of Peripheral
+services to reveal inactive indicators, including Night Light. Active status
+and warning icons remain visible. Use Peripheral services to start KDE
+Connect or Lan Mouse as needed; see [pairing](kvm-sharing.md).
 
 ## 4. Manual post-bootstrap steps
 
-- Authenticate Tailscale manually: `sudo tailscale up`.
+- **Zen:** launch once, quit completely, then run
+  `~/dotfiles/scripts/zen-profile apply`. Reopen and check `about:keyboard`.
+  See [Zen settings and shortcut capture](zen.md).
+- **Espanso (optional):** follow the [Wayland install steps](espanso.md#install-after-bootstrap).
+  Review the `espanso-wayland` source build, initialize the two private YAML
+  files, then start the stowed user service.
+- **Lux:** follow the [Surface Pro 7 guide](profiles/lux.md) for the
+  signed kernel repository, touch, pen and camera verification.
+- **NOX:** the profile preserves native user files. See
+  [NOX local configuration](omarchy-keybindings.md#nox-local-configuration).
+- For Tailscale, start the daemon if needed (`sudo systemctl enable --now tailscaled`)
+  and sign in with `sudo tailscale up`.
 - Log in to Atuin manually: `atuin login -u <username> && atuin sync`; see
   [`atuin.md`](atuin.md).
 - On FORNAX, enable the stowed Voxtype user service after bootstrap:
@@ -74,39 +109,19 @@ Store the AGE recovery identity (`~/.config/age/recovery.txt`), the printed
 
 ## 5. GitHub SSH
 
-GitHub password authentication over HTTPS does not work anymore. Use SSH.
+For write access, use the guided setup after restoring any existing keys:
 
 ```bash
-ssh-keygen -t ed25519 -C "email@gmail.com"
-cat ~/.ssh/id_ed25519.pub
-```
-
-Copy the public key, then go to GitHub -> Settings -> SSH and GPG keys -> New
-SSH key. Use a machine name such as `NOX Omarchy T490` or `FORNAX Omarchy Work
-Laptop`.
-
-```bash
-cd ~/dotfiles
-git remote set-url origin git@github.com:jfrancolopez/dotfiles.git
-ssh -T git@github.com
-git status --short --branch
-git push
-```
-
-Expected SSH success text is generally:
-
-```text
-Hi <username>! You've successfully authenticated...
+git config --file ~/.gitconfig.local user.name "Your Name"
+git config --file ~/.gitconfig.local user.email "your-verified-github-email"
+dotfiles git setup-ssh
+git -C ~/dotfiles remote -v
+git -C ~/dotfiles push --dry-run origin HEAD:main
 ```
 
 ## 6. New Machine Profile
 
-If a machine needs overrides, copy the closest existing profile and rename it:
-
-```bash
-cp -a stow/profile-fornax-omarchy stow/profile-$(hostname -s)-omarchy
-cp -a packages/profile-fornax-omarchy packages/profile-$(hostname -s)-omarchy
-```
-
-Then edit `monitors.lua`, `profile.lua`, and package declarations for that
-machine.
+Create `stow/profile-<hostname>-omarchy/` and matching `packages/` entries
+for `pacman.txt` and `aur.txt`. Start with the Lux `omarchy/` bar package.
+Review monitor scale, keyboard devices and packages for the new hardware
+before adding overrides. Run `scripts/validate-profiles.sh` before pushing.

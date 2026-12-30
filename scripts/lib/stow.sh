@@ -47,17 +47,21 @@ stow_backup_conflicts() {
   for target in "$@"; do
     rel="${target#"$HOME"/}"
     dest="$backup_root/$rel"
-    mkdir -p "$(dirname "$dest")"
-    mv "$target" "$dest"
+    if [[ -e "$dest" || -L "$dest" ]]; then
+      err "backup already exists: $dest"
+      return 1
+    fi
+    (umask 077; mkdir -p "$(dirname "$dest")") || return 1
+    mv -- "$target" "$dest" || return 1
   done
 }
 
 stow_conflict_choice() {
-  local layer="$1" pkg="$2" choice="${DOTFILES_STOW_CONFLICTS:-}"
+  local layer="$1" pkg="$2" choice="${stow_policy:-${DOTFILES_STOW_CONFLICTS:-}}"
   shift 2
   case "$choice" in
     backup|skip|adopt) printf '%s\n' "$choice"; return 0 ;;
-    "") ;;
+    ""|ask) ;;
     *) warn "unknown DOTFILES_STOW_CONFLICTS=$choice; using safe conflict handling" ;;
   esac
 
@@ -75,13 +79,15 @@ stow_conflict_choice() {
     printf '  1) backup existing files and stow repo version [recommended]\n'
     printf '  2) skip this package\n'
     printf '  3) adopt existing files into repo [advanced]\n'
+    printf '  4) back up this and ALL remaining conflicts for this run\n'
     printf 'Selection [1]: '
   } >/dev/tty
-  IFS= read -r choice </dev/tty || true
+  IFS= read -r choice </dev/tty || choice=skip
   case "${choice:-1}" in
     1|backup|b|B) printf 'backup\n' ;;
     2|skip|s|S) printf 'skip\n' ;;
     3|adopt|a|A) printf 'adopt\n' ;;
+    4) printf 'backup-all\n' ;;
     *) warn "unknown choice '$choice'; skipping $layer/$pkg"; printf 'skip\n' ;;
   esac
 }
@@ -91,7 +97,7 @@ stow_one_package() {
   shift 2 || true
   local dir="$DOTFILES_DIR/stow/$layer" action backup_root keep keep_file pattern output
   local rel target stale_source target_resolved stale_resolved
-  local conflicts=() kept_paths=() migrated_paths=() legacy_shell_paths=() retired_stats_candidates=() retired_stats_paths=() stow_args=(--no-folding)
+  local conflicts=() kept_paths=() migrated_paths=() legacy_shell_paths=() retired_candidates=() retired_paths=() stow_args=(--no-folding)
   keep_file="$DOTFILES_DIR/packages/${stow_profile:-$(active_profile)}/stow-keep-local.txt"
   if [[ -r "$keep_file" ]]; then
     while IFS= read -r keep; do
@@ -155,28 +161,38 @@ stow_one_package() {
       fi
     fi
   fi
-  # Retire only links left behind by the removed custom system-stats widget.
-  # They must still resolve to the exact old source paths; never remove a
-  # user's replacement or an unrelated plugin file at the same destination.
+  # Remove only dangling links to these exact retired Stow sources.
   case "$layer/$pkg" in
-    os-omarchy/omarchy)
-      retired_stats_candidates=(
-        .config/omarchy/plugins/jfranco.system-stats/BarWidget.qml
-        .config/omarchy/plugins/jfranco.system-stats/manifest.json
+    os-omarchy/hyprland)
+      retired_candidates=(
+        .config/hypr/{.gitkeep,bindings.conf,looknfeel.conf}
+        .config/hypr/conf.d/{40-macos-like-keybindings,99-omarchy-keymap,99-personal}.conf
       )
       ;;
+    profile-fornax-omarchy/hyprland|profile-nox-omarchy/hyprland)
+      retired_candidates=(
+        .config/hypr/{autostart,input,monitors}.conf
+        .config/hypr/conf.d/{20-monitors,25-input,30-autostart,40-power,50-input-alt-super}.conf
+      )
+      if [[ "$layer" == profile-fornax-omarchy ]]; then
+        retired_candidates+=(.config/hypr/conf.d/{35-input-recovery,60-calendar}.conf .config/hypr/monitors.lua.bak.1796649864)
+      fi
+      ;;
+    os-omarchy/omarchy)
+      retired_candidates=(.config/omarchy/plugins/jfranco.{menu,system-stats}/{BarWidget.qml,manifest.json})
+      ;;
     os-omarchy/scripts)
-      retired_stats_candidates=(.local/bin/dotfiles-system-stats)
+      retired_candidates=(.local/bin/dotfiles-system-stats)
       ;;
   esac
-  for rel in "${retired_stats_candidates[@]}"; do
+  for rel in "${retired_candidates[@]}"; do
     target="$HOME/$rel"
     stale_source="$DOTFILES_DIR/stow/$layer/$pkg/$rel"
-    if [[ -L "$target" && ! -e "$stale_source" ]]; then
+    if [[ -L "$target" && ! -e "$target" && ! -e "$stale_source" && ! -L "$stale_source" ]]; then
       target_resolved="$(realpath -m -- "$target")"
       stale_resolved="$(realpath -m -- "$stale_source")"
       if [[ "$target_resolved" == "$stale_resolved" ]]; then
-        retired_stats_paths+=("$rel")
+        retired_paths+=("$rel")
       fi
     fi
   done
@@ -193,8 +209,8 @@ stow_one_package() {
     for rel in "${legacy_shell_paths[@]}"; do
       printf 'WOULD MIGRATE: obsolete shared shell config link %s to the profile layer\n' "$rel"
     done
-    for rel in "${retired_stats_paths[@]}"; do
-      printf 'WOULD RETIRE: obsolete system-stats symlink %s\n' "$rel"
+    for rel in "${retired_paths[@]}"; do
+      printf 'WOULD RETIRE: obsolete Stow symlink %s\n' "$rel"
     done
     return 0
   fi
@@ -203,10 +219,13 @@ stow_one_package() {
   if [[ "${#conflicts[@]}" -gt 0 ]]; then
     action="$(stow_conflict_choice "$layer" "$pkg" "${conflicts[@]}")"
     case "$action" in
-      backup)
-        backup_root="${DOTFILES_BACKUP_DIR:-$HOME/.dotfiles-backup/$(date +%Y-%m-%d-%H%M%S)}"
+      backup|backup-all)
+        if [[ "$action" == backup-all ]]; then
+          stow_policy=backup
+        fi
+        backup_root="${stow_backup_base:-${DOTFILES_BACKUP_DIR:-$HOME/.dotfiles-backup/$(date +%Y-%m-%d-%H%M%S)-$$}}"
         info "backing up ${#conflicts[@]} conflict(s) for $layer/$pkg to $backup_root"
-        stow_backup_conflicts "$backup_root" "${conflicts[@]}"
+        stow_backup_conflicts "$backup_root" "${conflicts[@]}" || return 1
         ;;
       adopt)
         warn "adopting existing files into repo for $layer/$pkg"
@@ -223,7 +242,7 @@ stow_one_package() {
 
   for rel in "${migrated_paths[@]}"; do rm -- "$HOME/$rel"; done
   for rel in "${legacy_shell_paths[@]}"; do rm -- "$HOME/$rel"; done
-  for rel in "${retired_stats_paths[@]}"; do rm -- "$HOME/$rel"; done
+  for rel in "${retired_paths[@]}"; do rm -- "$HOME/$rel" || return 1; done
   if stow "${stow_args[@]}" --dir="$dir" --target="$HOME" "$@" "$pkg"; then
     if [[ ${#migrated_paths[@]} -gt 0 ]]; then
       ok "migrated NOX peripheral links to the shared Omarchy layer"
@@ -231,8 +250,8 @@ stow_one_package() {
     if [[ ${#legacy_shell_paths[@]} -gt 0 ]]; then
       ok "migrated Omarchy shell config link to the host profile"
     fi
-    if [[ ${#retired_stats_paths[@]} -gt 0 ]]; then
-      ok "retired obsolete system-stats links from $layer/$pkg"
+    if [[ ${#retired_paths[@]} -gt 0 ]]; then
+      ok "retired obsolete links from $layer/$pkg"
     fi
     return 0
   fi
@@ -272,6 +291,8 @@ stow_layer() {
 # Applies every layer for this machine, in order.
 apply_all_layers() {
   local layer failed=0 stow_profile
+  local stow_policy="" stow_backup_base
+  stow_backup_base="${DOTFILES_BACKUP_DIR:-$HOME/.dotfiles-backup/$(date +%Y-%m-%d-%H%M%S)-$$}"
   require_stow || return 1
   stow_profile="$(active_profile)"
   while read -r layer; do

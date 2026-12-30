@@ -8,11 +8,42 @@ stow/os-omarchy/espanso/.config/espanso/match/base.yml.example
 stow/os-omarchy/espanso-service/.config/systemd/user/espanso.service
 ```
 
-Install `espanso-wayland` separately, after approving the source build. This package
-is built from source against Arch's libraries: the prebuilt
-`espanso-wayland-bin` package is a repackaged Debian binary and crashed in
-Arch's wxGTK during startup on this machine. The source build is documented as
-a package-policy exception in the validation allowlist.
+## Install after bootstrap
+
+1. Run `dotfiles status`. An optional AUR entry for `espanso-wayland` is
+   expected. Check that `~/.config/espanso` is a real directory. If it is
+   a symlink, follow the migration note below first.
+2. Open Omarchy's AUR installer and search for **espanso-wayland**, or use
+   Omarchy's existing Yay from a terminal:
+
+   ```bash
+   yay -S --needed espanso-wayland
+   ```
+
+   Review the PKGBUILD, dependencies and installation scripts before
+   approving the build. The `espanso-wayland-bin` repackaged Debian binary
+   crashed in Arch's wxGTK. This is the approved source-package exception;
+   bootstrap never builds it automatically.
+3. Restore your private YAML from backup or seed missing files from the
+   examples. These commands skip files that already exist:
+
+   ```bash
+   cp --update=none ~/.config/espanso/config/default.yml.example ~/.config/espanso/config/default.yml
+   cp --update=none ~/.config/espanso/match/base.yml.example ~/.config/espanso/match/base.yml
+   ```
+
+4. Use the stowed service. Skip `espanso service register`, which can
+   replace the managed unit.
+
+   ```bash
+   systemctl --user daemon-reload
+   systemctl --user enable --now espanso.service
+   espanso status
+   ```
+
+   With the examples installed, type `:today` in a text editor and try
+   **Ctrl+Alt+Space**. If expansion fails, check the service and Wayland
+   permissions below. Later `dotfiles update` runs restart this service.
 
 The Espanso GUI is optional. If you use it, verify the upstream prebuilt Arch
 release separately; `dotfiles update` does not install or upgrade the GUI.
@@ -26,17 +57,12 @@ its contents to a private directory **before** updating the checkout, then
 replace the directory link with that private copy. Never adopt those files
 into the repository.
 
-For a new setup, copy `default.yml.example` to `config/default.yml` and
-`base.yml.example` to `match/base.yml` under the real Espanso config directory.
-
-The GUI appears as **Espanso GUI** in the app launcher. Espanso does not provide
-a working Linux tray/menubar icon; use **Ctrl+Alt+Space** for its quick-insert
-search palette. The GUI's **Ctrl+F** searches matches across the configuration.
+The GUI's **Ctrl+F** searches matches across the configuration.
 
 To share a generic snippet publicly, review it and edit the public
 `base.yml.example` explicitly. Use a private backup for personal snippets.
 
-## Start and search
+## Troubleshooting
 
 `dotfiles update` enables and starts the managed `espanso.service` user unit.
 It is ordered with the graphical session so the Wayland environment is ready.
@@ -48,9 +74,9 @@ espanso status
 journalctl --user -u espanso.service -n 30
 ```
 
-Espanso's quick-insert search palette uses **Ctrl+Alt+Space**. Omarchy already
-uses **Alt+Space** for dictation, so the default Espanso shortcut is overridden
-in the shared `config/default.yml`.
+The example `config/default.yml.example` avoids Omarchy's **Alt+Space**
+dictation binding. Check `search_shortcut` in your private `default.yml`
+if an older configuration conflicts.
 
 ## Wayland note
 

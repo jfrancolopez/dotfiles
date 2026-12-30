@@ -7,7 +7,8 @@ and macOS profiles do not load this layer.
 ## Managed file
 
 ```text
-stow/os-omarchy/hyprland/.config/hypr/bindings.lua
+stow/os-omarchy/hyprland/.config/hypr/dotfiles/bindings.lua
+stow/profile-lux-omarchy/hyprland/.config/hypr/profile.lua
 stow/profile-fornax-omarchy/hyprland/.config/hypr/input.lua
 stow/profile-nox-omarchy/hyprland/.config/hypr/dotfiles/nox-input.lua
 ```
@@ -28,6 +29,26 @@ shortcuts.
 Omarchy 4 Lua bindings must use symbolic keys such as `1`, `grave`, `equal`,
 and `minus`. In Omarchy 4.0.0, `code:N` entries register with a blank key and
 appear in `hyprctl binds` without ever matching a physical key event.
+
+On Lux only the Type Cover swaps Alt and Super. `Alt+B` opens the default
+browser (Zen after bootstrap), except on NOX where it opens Brave.
+`Alt+Shift+B` opens Firefox.
+
+## NOX local configuration
+
+`packages/profile-nox-omarchy/stow-keep-local.txt` preserves the native Lua
+entry points. On a fresh NOX, add these once to the local
+`~/.config/hypr/hyprland.lua` after the user modules and before
+`require("default.hypr.toggles")`:
+
+```lua
+require("default.hypr.require_optional").module("hypr.dotfiles.bindings")
+require("default.hypr.require_optional").module("hypr.dotfiles.looknfeel")
+require("default.hypr.require_optional").module("hypr.dotfiles.autostart")
+```
+
+Run `hyprctl reload` and check `hyprctl configerrors`. For Ghostty,
+include `personal-keybindings.conf` in the native Ghostty config.
 
 ## Focus movement
 

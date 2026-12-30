@@ -25,6 +25,11 @@ desired_pacman_packages() { resolve_package_files pacman | package_file_items | 
 
 desired_aur_packages() { resolve_package_files aur | package_file_items | dedupe_packages; }
 
+# Reviewed AUR builds are optional, so they cannot fail a fresh install.
+required_packages() {
+  if [[ "$(detect_os)" == omarchy ]]; then desired_pacman_packages; else desired_packages; fi
+}
+
 desired_apt_packages() { resolve_package_files apt | package_file_items | dedupe_packages; }
 
 desired_brew_packages() { resolve_package_files brew | package_file_items | dedupe_packages; }
