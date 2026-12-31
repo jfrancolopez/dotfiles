@@ -38,7 +38,7 @@ address = sys.argv[1]
 if sys.argv[4] == "true":
     clients = [c for c in config.get("clients", []) if c.get("hostname", "").lower() == sys.argv[3]]
     if len(clients) != 1 or len(clients[0].get("ips", [])) != 1:
-        sys.exit(f"Expected one saved LAN address. Run dotfiles lanmouse peer {sys.argv[3]} for discovery.")
+        sys.exit("Use the Lan Mouse GUI to check the saved client and LAN address.")
     address = clients[0]["ips"][0]
 if len(address.splitlines()) != 1:
     sys.exit("Expected one LAN address. Supply --apply with the verified address.")

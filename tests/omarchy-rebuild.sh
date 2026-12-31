@@ -25,6 +25,8 @@ for layer in "$DOTFILES_DIR"/stow/profile-*-omarchy; do
   [[ ! -L "$HOME/.config/hypr/bindings.conf" && -L "$HOME/.config/hypr/looknfeel.conf" ]]
   [[ "$HOME/.config/omarchy/shell.json" -ef "$layer/omarchy/.config/omarchy/shell.json" ]]
   [[ -L "$HOME/.config/dotfiles/zen/user.js" && -L "$HOME/.config/espanso/config/default.yml.example" ]]
+  jq -e '.["install.prusa-slicer"].action | contains("pacman -S --needed extra/prusa-slicer")' \
+    "$HOME/.config/omarchy/extensions/omarchy-menu.jsonc" >/dev/null
   [[ ! -L "$HOME/.config/espanso" && ! -e "$HOME/.config/espanso/match/base.yml" ]]
   roots=("$HOME"/.dotfiles-backup/*)
   [[ ${#roots[@]} == 1 && "$(cat "${roots[0]}/.config/omarchy/shell.json")" == '{"version":1}' ]]
@@ -45,7 +47,7 @@ done
   printf '#!/bin/sh\nexit 1\n' > "$tmp/lanmouse-bin/ufw"
   printf '%s\n' '#!/bin/sh' 'echo "$4 dev test0"' > "$tmp/lanmouse-bin/ip"
   chmod +x "$tmp/lanmouse-bin/"*
-  cli="$DOTFILES_DIR/scripts/dotfiles"
+  helper="$DOTFILES_DIR/scripts/lan-mouse-peer"
   config="$HOME/.config/lan-mouse/config.toml"
   for host in nox lux; do
     export DOTFILES_PROFILE="profile-$host-omarchy"
@@ -55,15 +57,15 @@ done
     sed -e 's/^# \(\[\[clients\]\]\|"\|hostname\|position\|activate_on_startup\|ips\|port\)/\1/' \
         -e 's/^ips = .*/ips = ["192.168.254.123"]/' \
         "$DOTFILES_DIR/stow/$DOTFILES_PROFILE/lan-mouse/.config/lan-mouse/config.toml.example" > "$config"
-    "$cli" lanmouse firewall --dry-run
+    "$helper" "$peer" --firewall --dry-run
     [[ ! -e "$HOME/request" ]]
-    if setsid -w "$cli" lanmouse firewall <<<n; then exit 1; fi
+    if "$helper" "$peer" --firewall <<<n; then exit 1; fi
     [[ ! -e "$HOME/request" ]]
-    setsid -w "$cli" lanmouse firewall <<<y
+    "$helper" "$peer" --firewall <<<y
     [[ $(cat "$HOME/request") == "ufw allow in on test0 from 192.168.254.123 to any port 4242 proto udp comment Lan Mouse from ${peer^^}" ]]
     rm "$HOME/request"
     sed -i 's|192.168.254.123|0.0.0.0/0|' "$config"
-    if "$cli" lanmouse firewall --dry-run; then exit 1; fi
+    if "$helper" "$peer" --firewall --dry-run; then exit 1; fi
   done
 )
 
@@ -72,6 +74,13 @@ done
   export HOME="$tmp/lanmouse-gui"
   # shellcheck disable=SC1091
   source "$DOTFILES_DIR/stow/os-omarchy/lan-mouse/.local/libexec/lan-mouse-lan"
+  rules="$HOME/user.rules"
+  printf '%s\n' '-A ufw-user-input -p udp --dport 4242 -s 192.168.2.7 -j ACCEPT' > "$rules"
+  peer_allowed test0 192.168.2.7
+  printf '%s\n' '-A ufw-user-input -i test0 -p udp --dport 4242 -s 192.168.2.7 -j ACCEPT' > "$rules"
+  peer_allowed test0 192.168.2.7
+  if peer_allowed other0 192.168.2.7; then exit 1; fi
+  : > "$rules"
   mkdir -p "$(dirname "$bin")" "$(dirname "$config")"
   printf '%s\n' 'clients = [{hostname="desk"}, {hostname="tablet"}]' \
     '[authorized_fingerprints]' 'fixture="DESK"' >"$config"

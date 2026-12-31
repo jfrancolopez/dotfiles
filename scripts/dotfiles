@@ -74,8 +74,6 @@ Usage:
   dotfiles git setup-ssh     Guided GitHub SSH setup; prompts before changes.
   dotfiles zen apply         Restore Zen shortcuts and sidebar after quitting Zen.
   dotfiles zen save          Save Zen shortcuts and sidebar to the checkout.
-  dotfiles lanmouse firewall Restore the paired laptop's UFW rule (nox/lux).
-  dotfiles lanmouse peer HOST  Preview Lan Mouse discovery and pairing updates.
   dotfiles autostart status  Audit login/startup items.
   dotfiles autostart help    Show autostart subcommands.
 
@@ -777,9 +775,9 @@ configure_omarchy_lanmouse() {
   fi
   if systemd_user_ready; then
     systemctl --user daemon-reload >/dev/null 2>&1 || true
-    omarchy_stop_manual_service lan-mouse.service
+    omarchy_disable_autostart lan-mouse.service
   fi
-  ok "Lan Mouse is installed; start it from the Peripheral services widget when needed"
+  ok "Lan Mouse is installed; manage it from Peripheral services"
 }
 
 # KDE Connect (clipboard sync companion, docs/kvm-sharing.md): the shared unit
@@ -797,14 +795,14 @@ configure_omarchy_kdeconnect() {
   fi
   if systemd_user_ready; then
     systemctl --user daemon-reload >/dev/null 2>&1 || true
-    omarchy_stop_manual_service kdeconnectd.service
+    systemctl --user stop kdeconnectd.service >/dev/null 2>&1 || true
+    omarchy_disable_autostart kdeconnectd.service
   fi
   ok "KDE Connect is available; start it from the Peripheral services widget when needed"
 }
 
-omarchy_stop_manual_service() {
+omarchy_disable_autostart() {
   local unit="$1" unit_path link
-  systemctl --user stop "$unit" >/dev/null 2>&1 || true
   unit_path="$(realpath -m -- "$HOME/.config/systemd/user/$unit")"
   while IFS= read -r -d '' link; do
     [[ "$(basename "$(dirname "$link")")" == *.wants ]] || continue
@@ -3917,23 +3915,6 @@ package_declared_short() {
 }
 
 # --- lan-mouse (KVM sharing) helpers --------------------------------------
-cmd_lanmouse() {
-  local peer usage='Usage: dotfiles lanmouse firewall [--dry-run] | peer HOST [--apply IPV4]'
-  case "${1:-}" in
-    peer) shift; "$_self/lan-mouse-peer" "$@"; return ;;
-    firewall)
-      if (( $# > 2 )) || [[ -n ${2:-} && $2 != --dry-run ]]; then err "$usage"; return 1; fi
-      case "$(active_profile)" in
-        profile-nox-omarchy) peer=lux ;;
-        profile-lux-omarchy) peer=nox ;;
-        *) err 'Use dotfiles lanmouse peer HOST on other profiles.'; return 1 ;;
-      esac
-      "$_self/lan-mouse-peer" "$peer" --firewall "${@:2}" ;;
-    help|-h|--help|'') echo "$usage" ;;
-    *) err "$usage"; return 1 ;;
-  esac
-}
-
 # Peer addresses and authorizations live only in the private config.
 _lanmouse_configured() { [[ -e "$HOME/.config/lan-mouse/config.toml" ]]; }
 
@@ -4874,7 +4855,6 @@ main() {
     recovery) cmd_recovery "$@" ;;
     git) cmd_git "$@" ;;
     zen) "$_self/zen-profile" "$@" ;;
-    lanmouse) cmd_lanmouse "$@" ;;
     autostart) cmd_autostart "$@" ;;
     help|-h|--help) usage ;;
     *) err "unknown command: $cmd"; usage; exit 1 ;;

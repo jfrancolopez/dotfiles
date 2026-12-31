@@ -82,6 +82,19 @@ Connect or Lan Mouse as needed; see [pairing](kvm-sharing.md).
 In the Lan Mouse GUI, label verified fingerprints with the peer hostname.
 Approve the system prompt for the peer's firewall rule when needed.
 
+### Optional: PrusaSlicer
+
+Choose **Omarchy → Install → PrusaSlicer**. The entry installs the signed
+Arch Extra package and disappears once installed. Launch PrusaSlicer from
+the app launcher. Bootstrap and updates never install it automatically.
+If you keep your own menu extension, use **Install → Package** and select
+`prusa-slicer` or run `sudo pacman -S --needed extra/prusa-slicer`.
+
+Avoid the AUR `prusa-slicer-git` development build. Its
+`fix_num_constrexpr.patch` can fail in `prepare()` when upstream changes
+`CMakeLists.txt`. A failed build does not need to be completed or removed
+before installing the repository package.
+
 ## 4. Manual post-bootstrap steps
 
 - **Zen:** launch once, quit completely, then run

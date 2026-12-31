@@ -39,7 +39,7 @@ remove it so the stale GUI cannot shadow the pinned one:
 `sudo pacman -Rns lan-mouse`.
 
 `dotfiles update` installs the pinned binary/app and service unit. On Omarchy,
-Lan Mouse stays stopped and does not autostart; use the **Peripheral services**
+Lan Mouse does not autostart. Updates preserve a running session. Use the **Peripheral services**
 bar widget to start it when needed. Incoming connections may require the ufw
 rule documented below. macOS continues to use its managed LaunchAgent.
 
@@ -84,10 +84,9 @@ Pairing and address data stay local.
 If you cancel authentication, toggle Lan Mouse off and on to retry.
 Removing a fingerprint revokes input access. Old UFW rules remain until
 removed (`sudo ufw status numbered`, then `sudo ufw delete NUMBER`).
-If UFW is reset, clear `~/.local/state/lan-mouse-lan/*.allowed` and
-restart Lan Mouse to request rules again.
-For manual troubleshooting on NOX or Lux, `dotfiles lanmouse firewall`
-can also restore a rule from the saved peer address with the service off.
+Existing peer rules are recognized automatically. After a firewall reset,
+toggle Lan Mouse off and on. On systems where UFW rules are readable only by
+root, clear the local `~/.local/state/lan-mouse-lan/*.allowed` markers first.
 
 ## lux and nox
 

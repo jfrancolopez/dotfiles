@@ -1,0 +1,10 @@
+{
+  "install.prusa-slicer": {
+    "icon": "󰐫",
+    "label": "PrusaSlicer",
+    "description": "Install the stable 3D printing slicer from Arch Extra",
+    "aliases": ["prusaslicer", "prusa-slicer", "3D printing"],
+    "when": "! command -v prusa-slicer >/dev/null",
+    "action": "omarchy-launch-floating-terminal-with-presentation 'sudo pacman -S --needed extra/prusa-slicer'"
+  }
+}

@@ -6,6 +6,14 @@ bin="$HOME/.local/share/dotfiles/bin/lan-mouse"
 state="$HOME/.local/state/lan-mouse-lan"
 mkdir -p "$state" || exit 1
 declare -A attempted=()
+rules=/etc/ufw/user.rules
+
+peer_allowed() {
+  local iface=$1 addr=$2
+  grep -Fxq \
+    -e "-A ufw-user-input -p udp --dport 4242 -s $addr -j ACCEPT" \
+    -e "-A ufw-user-input -i $iface -p udp --dport 4242 -s $addr -j ACCEPT" "$rules"
+}
 
 peers() {
   /usr/bin/python3 -I - "$config" <<'PY'
@@ -56,7 +64,17 @@ sync_peer() {
 
   [[ $trusted == 1 && -x /usr/bin/ufw ]] || return 0
   key="$host-$iface-$addr"
-  [[ ! -f $state/$key.allowed && ! ${attempted[$key]+yes} ]] || return 0
+  # Respect rules created manually and detect a firewall reset. Fall back
+  # to the local approval marker only when UFW's rules are root-only.
+  if [[ -r $rules ]]; then
+    if peer_allowed "$iface" "$addr"; then
+      unset 'attempted[$key]'
+      return 0
+    fi
+  elif [[ -f $state/$key.allowed ]]; then
+    return 0
+  fi
+  [[ ! ${attempted[$key]+yes} ]] || return 0
   attempted[$key]=1
   pkexec --disable-internal-agent /usr/bin/ufw allow in on "$iface" from "$addr" \
     to any port 4242 proto udp comment "Lan Mouse from ${host^^}" &&
