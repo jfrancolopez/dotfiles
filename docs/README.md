@@ -37,6 +37,18 @@ dotfiles doctor
 Finish the [post-bootstrap checklist](first-time-setup.md#4-manual-post-bootstrap-steps),
 including [Zen](zen.md), [Espanso](espanso.md) and private logins.
 
+### Border Preview (Omarchy)
+
+Open **Border Preview** in the app launcher. Click a swatch or use the
+arrow keys to try colors and gradients. **O** tries Lumon, **H** tries
+Hyprland and **Space** toggles the active border. The intensity slider
+scales each preset's opacity. Inactive borders are unchanged.
+
+**Save locally** (Ctrl+S) keeps the selection, including Off, across
+reboots and updates on this computer only. Closing discards any further
+previews. **Reset** then **Save locally** removes the override and restores
+the shared green. The local preference is `~/.local/state/dotfiles/border-preview`.
+
 ### Mac
 
 Install Homebrew from `https://brew.sh`, then follow

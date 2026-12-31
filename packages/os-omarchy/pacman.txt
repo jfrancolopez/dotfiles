@@ -1,6 +1,7 @@
 # Omarchy (Arch) packages installed via pacman on top of global/pacman.txt.
 ca-certificates
 shellcheck
+quickshell
 atuin
 networkmanager
 tailscale

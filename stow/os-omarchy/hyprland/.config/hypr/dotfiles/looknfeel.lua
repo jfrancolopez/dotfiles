@@ -6,7 +6,7 @@ hl.config({
     gaps_out = 2,
     border_size = 2,
     col = {
-      active_border = "rgba(50fa7bff)",
+      active_border = require("hypr.dotfiles.border")(),
       inactive_border = "rgba(44475aaa)",
     },
   },

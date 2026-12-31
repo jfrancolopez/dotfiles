@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Border Preview
+Comment=Preview active window borders and save a local preference
+Exec=borderpreview
+Icon=borderpreview
+Terminal=false
+Categories=Utility;
+StartupWMClass=borderpreview

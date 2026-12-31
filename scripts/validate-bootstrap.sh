@@ -6,6 +6,7 @@ tmp_dir="$(mktemp -d)"
 trap 'rm -rf "$tmp_dir"' EXIT
 
 bash_syntax_scripts=(
+  "$repo_dir/stow/os-omarchy/borderpreview/.local/bin/borderpreview"
   "$repo_dir/bootstrap.sh"
   "$repo_dir/scripts/bootstrap.sh"
   "$repo_dir/scripts/dotfiles"
@@ -25,6 +26,7 @@ bash_syntax_scripts=(
 )
 
 shellcheck_scripts=(
+  "$repo_dir/stow/os-omarchy/borderpreview/.local/bin/borderpreview"
   "$repo_dir/scripts/zen-profile"
   "$repo_dir/bootstrap.sh"
   "$repo_dir/scripts/bootstrap.sh"

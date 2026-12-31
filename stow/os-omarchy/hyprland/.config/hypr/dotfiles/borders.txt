@@ -1,0 +1,24 @@
+Original|0|50fa7bff
+Cyan|0|8be9fdff
+Blue|0|699cffff
+Violet|0|bd93f9ff
+Pink|0|ff79c6ff
+Red|0|ff6464ff
+Orange|0|ffb86cff
+White|0|f8f8f2ff
+Lumon|0|f2fcffff
+Hackerman|45|26a269ee 2ec27eee
+Tokyo Night|0|7aa2f7ff
+Catppuccin|0|89b4faff
+Nord|0|81a1c1ff
+Gruvbox|0|7daea3ff
+Solitude|45|798186ee caccccee
+Last Horizon|45|8a8588ee e2dddcee
+Hyprland|45|33ccffee 00ff99ee
+Blue · Sky|90|89b4faff 89dcebee
+Mauve · Pink|90|cba6f7ff f5c2e7ff
+Split glow|35|00be96ff 00000000 64beffff 00000000 00be96ff
+Everforest|0|a7c080ff
+Peach|0|fab387ff
+Coral|0|e96b74ff
+Nord gold|0|ebcb8bff

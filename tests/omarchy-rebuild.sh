@@ -22,6 +22,8 @@ for layer in "$DOTFILES_DIR"/stow/profile-*-omarchy; do
   ln -s "$DOTFILES_DIR/stow/os-omarchy/hyprland/.config/hypr/bindings.conf" "$HOME/.config/hypr/bindings.conf"
   ln -s "$HOME/unrelated" "$HOME/.config/hypr/looknfeel.conf"
   apply_all_layers --restow
+  [[ -x "$HOME/.local/bin/borderpreview" && -L "$HOME/.local/share/applications/borderpreview.desktop" ]]
+  [[ -L "$HOME/.config/quickshell/borderpreview/shell.qml" && -L "$HOME/.config/hypr/dotfiles/border.lua" ]]
   [[ ! -L "$HOME/.config/hypr/bindings.conf" && -L "$HOME/.config/hypr/looknfeel.conf" ]]
   [[ "$HOME/.config/omarchy/shell.json" -ef "$layer/omarchy/.config/omarchy/shell.json" ]]
   [[ -L "$HOME/.config/dotfiles/zen/user.js" && -L "$HOME/.config/espanso/config/default.yml.example" ]]
@@ -71,6 +73,32 @@ done
   grep -qx 'printer = local' "$ini"
   grep -qx 'local = kept' "$ini"
   grep -qx 'view_mode = simple' "$HOME"/.dotfiles-backup/prusaslicer.*/PrusaSlicer.ini
+)
+
+# Border preferences belong to the local home. Never touch the running compositor.
+(
+  mkdir -p "$tmp/border-bin"
+  printf '#!/bin/sh\necho ok\n' >"$tmp/border-bin/hyprctl"
+  chmod +x "$tmp/border-bin/hyprctl"
+  export PATH="$tmp/border-bin:$PATH"
+  app="$HOME/.local/bin/borderpreview"
+  saved="$HOME/.local/state/dotfiles/border-preview"
+  "$app" --save 16 50
+  "$app" --preview 8 100
+  [[ $(cat "$saved") == '16 50' ]]
+  if "$app" --save 24 100; then exit 1; fi
+  if command -v lua >/dev/null; then
+    lua - <<'LUA'
+local border = dofile(os.getenv("HOME") .. "/.config/hypr/dotfiles/border.lua")
+local saved = border()
+assert(saved.angle == 45 and saved.colors[1] == "rgba(33ccff77)")
+assert(border(0, 0) == "rgba(50fa7b00)")
+assert(border(8, 100) == "rgba(f2fcffff)")
+assert(#border(19, 100).colors == 5)
+LUA
+  fi
+  "$app" --save 0 100
+  [[ ! -e "$saved" ]]
 )
 
 # Exercise both peer directions without reading real peer data or invoking UFW.
