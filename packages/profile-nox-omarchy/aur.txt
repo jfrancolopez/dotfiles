@@ -1,2 +1,5 @@
 # nox (personal Lenovo T490) AUR packages.
-# (none yet)
+# Dell D6000: install with matching kernel headers, then run
+# sudo systemctl enable --now displaylink.service
+evdi-dkms
+displaylink

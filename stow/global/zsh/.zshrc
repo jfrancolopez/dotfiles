@@ -137,3 +137,6 @@ export PATH="$PATH:/home/jfranco/.lmstudio/bin"
 # End of LM Studio CLI section
 
 export PATH="$PATH:$HOME/go/bin"
+if [[ -f "$HOME/.config/shell/profile.zsh" ]]; then
+  source "$HOME/.config/shell/profile.zsh"
+fi

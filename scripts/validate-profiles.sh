@@ -11,13 +11,16 @@ package_items() {
 
 known_aur_package() {
   case "$1" in
-    espanso-wayland) return 0 ;;
+    displaylink|evdi-dkms|espanso-wayland) return 0 ;;
     *) return 1 ;;
   esac
 }
 
 allowed_source_aur_package() {
   case "$1" in
+    # Dell D6000: displaylink repackages the vendor binary; EVDI must
+    # build against the running Omarchy kernel (no matching binary).
+    displaylink|evdi-dkms) return 0 ;;
     # The prebuilt espanso-wayland-bin Debian binary repeatedly segfaults in
     # Arch's wxGTK at startup. Build the native Wayland package against system
     # libraries until a compatible maintained binary is available.
