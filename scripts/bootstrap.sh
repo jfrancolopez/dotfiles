@@ -694,6 +694,7 @@ bootstrap_summary() {
     if ! command -v espanso >/dev/null; then
       printf '  Optional Espanso: review espanso-wayland in the AUR, then follow %s/docs/espanso.md\n' "$DOTFILES_DIR"
     fi
+    printf '  Lan Mouse: pair locally in the widget GUI, then run %s/scripts/lan-mouse-peer HOST\n' "$DOTFILES_DIR"
     if [[ "$host_upper" == LUX ]]; then
       printf '  Surface kernel, touch and camera checks: %s/docs/profiles/lux.md\n' "$DOTFILES_DIR"
     fi

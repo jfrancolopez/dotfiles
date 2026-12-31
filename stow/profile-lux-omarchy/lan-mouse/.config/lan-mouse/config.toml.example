@@ -5,10 +5,10 @@ port = 4242
 [authorized_fingerprints]
 # "NOX_SHA256_FINGERPRINT" = "nox"
 
-# For control from lux to nox, uncomment the block and replace the IP.
-# [[clients]]
-# hostname = "nox"
-# position = "right"
-# activate_on_startup = true
-# ips = ["NOX_IP"]
-# port = 4242
+# Start Lan Mouse and run ~/dotfiles/scripts/lan-mouse-peer nox to set the IP.
+[[clients]]
+hostname = "nox"
+position = "left"
+activate_on_startup = true
+ips = []
+port = 4242

@@ -63,11 +63,38 @@ private `~/.config/lan-mouse/config.toml`. Never copy the PEM between peers.
 3. Verify the sender's fingerprint directly on the sender. Add it to
    `[authorized_fingerprints]` in the receiving machine's private config.
 
+### Any Omarchy receiver
+
+Start Lan Mouse and open its GUI from **Peripheral services**. Authorize
+the verified sender fingerprint locally, using its short hostname as the
+label. For two-way control also add a client with that hostname, select
+its screen edge and activate it. Save the config. On each receiver run:
+
+```bash
+~/dotfiles/scripts/lan-mouse-peer HOST
+```
+
+Replace `HOST` with the other computer's short hostname. Verify the proposed
+address on that computer with `ip -4 -brief addr`, then run the printed
+`--apply` command. If discovery fails use
+`~/dotfiles/scripts/lan-mouse-peer HOST --apply IPV4` with the verified
+address. This allows UDP 4242 from that IP on the directly connected LAN
+interface. For a matching outbound client it also backs up the private
+config and replaces that client's IP list (including any extra addresses).
+Repeat after a DHCP or interface change; remove obsolete rules with
+`sudo ufw status numbered` and `sudo ufw delete NUMBER`.
+
+The helper never grants fingerprint trust or uploads pairing data. Only
+Lan Mouse is required for input sharing. A shared checkout cannot establish
+machine identity. After a reinstall, restore the private files locally
+or pair again and remove the old fingerprint.
+
 ## lux and nox
 
-Place lux to the left of nox. Keep the existing right-hand peer on nox.
-After bootstrap and `dotfiles update`, on lux only, copy the example if
-there is no private file yet:
+NOX sits to the left of Lux. Before starting Lan Mouse on a rebuilt Lux,
+restore Lux's `lan-mouse.pem` and `config.toml` from private backups into
+`~/.config/lan-mouse/` (the recovery pack only includes the PEM). If already paired,
+skip to the address check below. For a new pairing on Lux:
 
 ```bash
 cd ~/.config/lan-mouse
@@ -78,7 +105,7 @@ Start Lan Mouse on both machines and obtain the fingerprints as above.
 Use `ip -4 -brief addr` to identify reachable LAN or Tailscale addresses.
 
 - On lux, uncomment the nox authorization and replace the placeholder with
-  the verified nox fingerprint. Uncomment the client block and fill in nox's IP.
+  the verified nox fingerprint.
 - On nox, add `"LUX_SHA256_FINGERPRINT" = "lux"` with the verified fingerprint
   inside the existing `[authorized_fingerprints]` table. Append this new
   client once, replacing `LUX_IP`:
@@ -86,15 +113,18 @@ Use `ip -4 -brief addr` to identify reachable LAN or Tailscale addresses.
 ```toml
 [[clients]]
 hostname = "lux"
-position = "left"
+position = "right"
 activate_on_startup = true
 ips = ["LUX_IP"]
 port = 4242
 ```
 
-Restart Lan Mouse on both machines from the widget. If UFW blocks incoming
-traffic, limit UDP 4242 to the other machine's address. Test crossing the
-left edge of nox and returning via the right edge of lux. Press left Ctrl,
+**Address check:** Start or restart Lan Mouse on both machines from the
+widget. Follow [the receiver steps](#any-omarchy-receiver) using
+`~/dotfiles/scripts/lan-mouse-peer nox` on Lux and
+`~/dotfiles/scripts/lan-mouse-peer lux` on NOX. Reserve both LAN addresses
+on the router to avoid changes.
+Test crossing the left edge of Lux and returning via the right edge of NOX. Press left Ctrl,
 Shift, Super and Alt together to release capture.
 
 ## Moving Between Sites

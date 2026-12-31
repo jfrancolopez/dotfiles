@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+die() { echo "$*" >&2; exit 1; }
+usage='Usage: lan-mouse-peer HOST [--apply IPV4]'
+host=${1:-}
+[[ $host =~ ^[a-zA-Z0-9][a-zA-Z0-9-]{0,62}$ ]] || die "$usage"
+host=${host,,}
+shift
+apply=false
+if [[ $# == 2 && $1 == --apply ]]; then
+  apply=true
+  peer=$2
+elif (( $# == 0 )); then
+  peer=$(getent ahostsv4 "$host.local" | awk '{print $1}' | sort -u) ||
+    die "Cannot resolve $host.local. Use $0 $host --apply IPV4 with its verified LAN address."
+else
+  die "$usage"
+fi
+bin="$HOME/.local/share/dotfiles/bin/lan-mouse"
+config="$HOME/.config/lan-mouse/config.toml"
+[[ -f $config && ! -L $config ]] || die "Pair in Lan Mouse first. See docs/kvm-sharing.md."
+python - "$peer" "$config" "$host" <<'PY'
+import ipaddress, sys, tomllib
+with open(sys.argv[2], "rb") as f:
+    config = tomllib.load(f)
+if config.get("port", 4242) != 4242:
+    sys.exit("Expected local Lan Mouse port 4242.")
+if sum(label.lower() == sys.argv[3] for label in config.get("authorized_fingerprints", {}).values()) != 1:
+    sys.exit("Verify and authorize one fingerprint in Lan Mouse with the peer hostname as its label.")
+if len(sys.argv[1].splitlines()) != 1:
+    sys.exit("Expected one LAN address. Supply --apply with the verified address.")
+ip = ipaddress.IPv4Address(sys.argv[1])
+if not any(ip in ipaddress.ip_network(net) for net in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")):
+    sys.exit("Expected a private LAN address.")
+PY
+route=$(ip -4 route get "$peer")
+read -r dst dev iface _ <<<"$route"
+[[ $dst == "$peer" && $dev == dev && $iface != lo ]] ||
+  die "Peer must be directly reachable on the LAN."
+
+clients=$("$bin" cli list)
+ids=$(awk -v name="$host:4242" '$1=="id" && tolower($3)==name {sub(/:$/, "", $2); print $2}' <<<"$clients")
+[[ -z $ids || $ids =~ ^[0-9]+$ ]] || die "Duplicate clients for $host."
+if [[ -n $ids ]]; then
+  echo "Replace the Lan Mouse IP list for $host with $peer."
+else
+  echo "Receive only: no outbound client named $host on port 4242."
+fi
+echo "Allow UDP 4242 from $peer on $iface."
+if ! $apply; then
+  echo "Verify the address on $host, then run: $0 $host --apply $peer"
+  exit 0
+fi
+if [[ -n $ids ]]; then
+  mkdir -p "$HOME/.dotfiles-backup"
+  backup=$(mktemp -d "$HOME/.dotfiles-backup/lan-mouse.XXXXXXXX")
+  cp -p "$config" "$backup/"
+  echo "Previous config: $backup/config.toml"
+  "$bin" cli set-ips "$ids" "$peer"
+  "$bin" cli save-config
+fi
+sudo ufw allow in on "$iface" from "$peer" to any port 4242 proto udp comment "Lan Mouse from ${host^^}"
