@@ -29,6 +29,8 @@ _self="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}" 2>/dev/null || echo "$
 . "$_self/lib/packages.sh"
 # shellcheck disable=SC1091
 . "$_self/lib/autostart.sh"
+# shellcheck disable=SC1091
+. "$_self/lib/prusaslicer.sh"
 
 ensure_homebrew_path() {
   [[ "$(detect_os)" == "macos" ]] || return 0
@@ -547,6 +549,7 @@ refresh_after_apply() {
   refresh_shell_caches "$dry"
 
   if [[ "$(detect_os)" == "omarchy" ]]; then
+    restore_prusaslicer_settings "$dry" || warn "Could not restore PrusaSlicer settings"
     refresh_omarchy_session "$dry" needs_manual
   fi
   # lan-mouse only reads its peer config at startup.

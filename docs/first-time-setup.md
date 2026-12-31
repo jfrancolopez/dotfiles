@@ -99,6 +99,19 @@ Avoid the AUR `prusa-slicer-git` development build. Its
 `CMakeLists.txt`. A failed build does not need to be completed or removed
 before installing the repository package.
 
+**Settings on nox and lux:** With PrusaSlicer installed, quit it before
+`dotfiles update` or `dotfiles apply`. Both restore the reviewed settings
+from `stow/os-omarchy/prusaslicer/.config/dotfiles/prusaslicer/PrusaSlicer.ini`.
+On lux the application itself remains optional. Accept the backup and merge
+prompt for an existing profile. Backups are in `~/.dotfiles-backup/prusaslicer.*`.
+Updates leave later local changes alone until the shared snapshot changes.
+
+The snapshot enables Expert mode, Ender-3 Pro and Prusa MK3-family presets,
+and the selected filaments. The default is MK3 / Generic PETG / 0.30mm DRAFT.
+An active physical printer keeps its existing preset selection. Verify the
+printer, nozzle, and material before slicing. Accounts, connections, paths,
+and history stay in the local writable profile. Never commit the live INI.
+
 ## 4. Manual post-bootstrap steps
 
 - **Zen:** launch once, quit completely, then run

@@ -39,6 +39,40 @@ for layer in "$DOTFILES_DIR"/stow/profile-*-omarchy; do
   echo "ok $DOTFILES_PROFILE clean on repeat"
 done
 
+# PrusaSlicer uses a writable local profile; never link it into Git.
+(
+  source "$DOTFILES_DIR/scripts/lib/prusaslicer.sh"
+  export DOTFILES_PROFILE=profile-lux-omarchy HOME="$tmp/profile-lux-omarchy"
+  export XDG_CONFIG_HOME="$HOME/.config"
+  seed="$HOME/.config/dotfiles/prusaslicer/PrusaSlicer.ini"
+  dir="$XDG_CONFIG_HOME/PrusaSlicer"
+  ini="$dir/PrusaSlicer.ini"
+  bundled="$tmp/bundled"
+  mkdir -p "$bundled"
+  touch "$bundled"/{Creality,PrusaResearch,Templates}.{ini,idx}
+  prusa-slicer() { :; }
+  pgrep() { return 1; }
+  restore_prusaslicer_settings 1 "$bundled"
+  [[ ! -e $dir ]]
+  restore_prusaslicer_settings 0 "$bundled"
+  cmp "$seed" "$ini"
+  [[ ! -L $ini && -f $dir/vendor/Creality.ini ]]
+  printf 'view_mode = simple\n[recent]\nlocal = kept\n[presets]\nphysical_printer = local\nprinter = local\n' > "$ini"
+  restore_prusaslicer_settings 0 "$bundled"
+  grep -qx 'view_mode = simple' "$ini"
+  rm "$dir/.dotfiles-settings"
+  have_tty() { return 0; }
+  confirm() { return 1; }
+  restore_prusaslicer_settings 0 "$bundled"
+  grep -qx 'view_mode = simple' "$ini"
+  confirm() { return 0; }
+  restore_prusaslicer_settings 0 "$bundled"
+  grep -qx 'view_mode = expert' "$ini"
+  grep -qx 'printer = local' "$ini"
+  grep -qx 'local = kept' "$ini"
+  grep -qx 'view_mode = simple' "$HOME"/.dotfiles-backup/prusaslicer.*/PrusaSlicer.ini
+)
+
 # Exercise both peer directions without reading real peer data or invoking UFW.
 (
   export HOME="$tmp/lanmouse-home" PATH="$tmp/lanmouse-bin:$PATH"
