@@ -12,8 +12,10 @@ Reopen Zen and check `about:keyboard` and the left sidebar. The snapshot
 includes 18 shortcuts, a collapsed left sidebar and a separate normal address
 bar. Full compact mode at startup is off; when toggled on, it hides both bars.
 Applying is manual. Bootstrap and updates leave existing browser profiles alone.
-If the helper reports a locked profile, quit Zen and let it finish closing.
-Never remove a live browser lock.
+If the helper reports a profile in use, quit Zen and let it finish closing.
+A `lock` link can survive a reboot. On Omarchy the helper checks the actual
+`.parentlock` record lock with `flock --fcntl` when it sees Zen's `host:+PID`
+link. Leave both files in place.
 
 ## Capture from a configured computer
 

@@ -25,7 +25,23 @@ if [[ -z "$profile" ]]; then
   [[ "$profile" == /* ]] || profile="$base/$profile"
 fi
 [[ -f "$profile/prefs.js" ]] || die "Invalid Zen profile: $profile"
-[[ ! -L "$profile/lock" && ! -e "$profile/lock" ]] || die "Quit Zen first (profile locked)."
+# Mozilla's host:+PID link can survive a crash or reboot. The plus means
+# the browser also uses a POSIX record lock. Keep an OFD lock on the same
+# inode throughout the operation; ordinary flock locks do not conflict.
+if [[ -L "$profile/lock" || -e "$profile/lock" ]]; then
+  [[ -L "$profile/lock" && $(readlink "$profile/lock") =~ :\+[0-9]+$ &&
+     -f "$profile/.parentlock" ]] ||
+    die "Cannot verify Zen profile lock: $profile/lock"
+fi
+if [[ -e "$profile/.parentlock" || -L "$profile/.parentlock" ]]; then
+  [[ -f "$profile/.parentlock" && ! -L "$profile/.parentlock" ]] ||
+    die "Unexpected Zen lock file: $profile/.parentlock"
+  exec {lock_fd}<>"$profile/.parentlock"
+  flock --fcntl -n -E 99 "$lock_fd" || {
+    if [[ $? == 99 ]]; then die "Quit Zen first (profile in use)."; fi
+    die "Could not verify the Zen profile lock with flock --fcntl."
+  }
+fi
 printf 'Profile: %s\n' "$profile"
 
 check_keys() {

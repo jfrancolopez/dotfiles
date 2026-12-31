@@ -52,10 +52,16 @@ done
   awk '/^user_pref\("zen\.(view|tabs)\./' "$shared/user.js" >> "$profile/prefs.js"
   "$tmp/scripts/zen-profile" save
   ! grep -q 'private.example' "$shared/user.js" || exit 1
-  rm "$profile/customKeys.json"
   ln -s local "$profile/lock"
   if "$tmp/scripts/zen-profile" apply; then exit 1; fi
   rm "$profile/lock"
+  # A stale Mozilla link is safe only when the actual record lock is free.
+  ln -s '127.0.0.1:+12345' "$profile/lock"
+  touch "$profile/.parentlock"
+  if flock --fcntl "$profile/.parentlock" "$tmp/scripts/zen-profile" save; then exit 1; fi
+  if flock --fcntl "$profile/.parentlock" "$tmp/scripts/zen-profile" apply; then exit 1; fi
+  "$tmp/scripts/zen-profile" save
+  rm "$profile/customKeys.json"
   "$tmp/scripts/zen-profile" apply
   "$tmp/scripts/zen-profile" apply
   cmp "$shared/customKeys.json" "$profile/customKeys.json"
