@@ -1,3 +1,15 @@
 # Copy to a private config.toml, then add peers in the Lan Mouse GUI.
 release_bind = ["KeyLeftCtrl", "KeyLeftShift", "KeyLeftMeta", "KeyLeftAlt"]
 port = 4242
+
+# In the private copy, uncomment and fill in verified values for lux.
+# Then run dotfiles lanmouse firewall on both laptops.
+[authorized_fingerprints]
+# "LUX_SHA256_FINGERPRINT" = "lux"
+
+# [[clients]]
+# hostname = "lux"
+# position = "right"
+# activate_on_startup = true
+# ips = ["LUX_IP"]
+# port = 4242

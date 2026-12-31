@@ -37,6 +37,36 @@ for layer in "$DOTFILES_DIR"/stow/profile-*-omarchy; do
   echo "ok $DOTFILES_PROFILE clean on repeat"
 done
 
+# Exercise both peer directions without reading real peer data or invoking UFW.
+(
+  export HOME="$tmp/lanmouse-home" PATH="$tmp/lanmouse-bin:$PATH"
+  mkdir -p "$HOME/.config/lan-mouse" "$tmp/lanmouse-bin"
+  printf '#!/bin/sh\nprintf "%%s\\n" "$*" > "$HOME/request"\n' > "$tmp/lanmouse-bin/sudo"
+  printf '#!/bin/sh\nexit 1\n' > "$tmp/lanmouse-bin/ufw"
+  printf '%s\n' '#!/bin/sh' 'echo "$4 dev test0"' > "$tmp/lanmouse-bin/ip"
+  chmod +x "$tmp/lanmouse-bin/"*
+  cli="$DOTFILES_DIR/scripts/dotfiles"
+  config="$HOME/.config/lan-mouse/config.toml"
+  for host in nox lux; do
+    export DOTFILES_PROFILE="profile-$host-omarchy"
+    peer=lux
+    if [[ $host == lux ]]; then peer=nox; fi
+    # Substitute a synthetic LAN address in the shipped example.
+    sed -e 's/^# \(\[\[clients\]\]\|"\|hostname\|position\|activate_on_startup\|ips\|port\)/\1/' \
+        -e 's/^ips = .*/ips = ["192.168.254.123"]/' \
+        "$DOTFILES_DIR/stow/$DOTFILES_PROFILE/lan-mouse/.config/lan-mouse/config.toml.example" > "$config"
+    "$cli" lanmouse firewall --dry-run
+    [[ ! -e "$HOME/request" ]]
+    if setsid -w "$cli" lanmouse firewall <<<n; then exit 1; fi
+    [[ ! -e "$HOME/request" ]]
+    setsid -w "$cli" lanmouse firewall <<<y
+    [[ $(cat "$HOME/request") == "ufw allow in on test0 from 192.168.254.123 to any port 4242 proto udp comment Lan Mouse from ${peer^^}" ]]
+    rm "$HOME/request"
+    sed -i 's|192.168.254.123|0.0.0.0/0|' "$config"
+    if "$cli" lanmouse firewall --dry-run; then exit 1; fi
+  done
+)
+
 # Exercise Zen in a disposable checkout. Never write to the source snapshot.
 (
   export HOME="$tmp/zen-home" XDG_CONFIG_HOME="$tmp/zen-home/.config"

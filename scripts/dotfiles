@@ -74,6 +74,8 @@ Usage:
   dotfiles git setup-ssh     Guided GitHub SSH setup; prompts before changes.
   dotfiles zen apply         Restore Zen shortcuts and sidebar after quitting Zen.
   dotfiles zen save          Save Zen shortcuts and sidebar to the checkout.
+  dotfiles lanmouse firewall Restore the paired laptop's UFW rule (nox/lux).
+  dotfiles lanmouse peer HOST  Preview Lan Mouse discovery and pairing updates.
   dotfiles autostart status  Audit login/startup items.
   dotfiles autostart help    Show autostart subcommands.
 
@@ -2721,6 +2723,10 @@ print_next_steps() {
   printf '  GitHub SSH: dotfiles git setup-ssh\n'
   if [[ "$os" == omarchy ]]; then
     printf '  Zen: open once, quit completely, run dotfiles zen apply, then reopen. See docs/zen.md\n'
+    case "$(active_profile)" in
+      profile-nox-omarchy|profile-lux-omarchy)
+        printf '  Lan Mouse: after restoring peer settings, run dotfiles lanmouse firewall (docs/kvm-sharing.md)\n' ;;
+    esac
   fi
   printf '  Recovery pack: dotfiles recovery setup && dotfiles recovery send\n'
   printf '  Atuin: atuin login && atuin sync\n'
@@ -3914,7 +3920,24 @@ package_declared_short() {
 }
 
 # --- lan-mouse (KVM sharing) helpers --------------------------------------
-# Only machines whose layers stow a peer config report on lan-mouse.
+cmd_lanmouse() {
+  local peer usage='Usage: dotfiles lanmouse firewall [--dry-run] | peer HOST [--apply IPV4]'
+  case "${1:-}" in
+    peer) shift; "$_self/lan-mouse-peer" "$@"; return ;;
+    firewall)
+      if (( $# > 2 )) || [[ -n ${2:-} && $2 != --dry-run ]]; then err "$usage"; return 1; fi
+      case "$(active_profile)" in
+        profile-nox-omarchy) peer=lux ;;
+        profile-lux-omarchy) peer=nox ;;
+        *) err 'Use dotfiles lanmouse peer HOST on other profiles.'; return 1 ;;
+      esac
+      "$_self/lan-mouse-peer" "$peer" --firewall "${@:2}" ;;
+    help|-h|--help|'') echo "$usage" ;;
+    *) err "$usage"; return 1 ;;
+  esac
+}
+
+# Peer addresses and authorizations live only in the private config.
 _lanmouse_configured() { [[ -e "$HOME/.config/lan-mouse/config.toml" ]]; }
 
 _lanmouse_cert_fingerprint() {
@@ -3952,7 +3975,7 @@ _lanmouse_doctor() {
   esac
   if fp="$(_lanmouse_cert_fingerprint)"; then
     printf '  this machine fingerprint: %s\n' "$fp"
-    dim "  authorize it on each peer profile config: stow/profile-*/lan-mouse (docs/kvm-sharing.md)"
+    dim "  authorize it in the peer's private Lan Mouse config (docs/kvm-sharing.md)"
   else
     dim "  no TLS certificate yet; it is generated on first daemon start"
   fi
@@ -4854,6 +4877,7 @@ main() {
     recovery) cmd_recovery "$@" ;;
     git) cmd_git "$@" ;;
     zen) "$_self/zen-profile" "$@" ;;
+    lanmouse) cmd_lanmouse "$@" ;;
     autostart) cmd_autostart "$@" ;;
     help|-h|--help) usage ;;
     *) err "unknown command: $cmd"; usage; exit 1 ;;

@@ -2,13 +2,19 @@
 set -euo pipefail
 
 die() { echo "$*" >&2; exit 1; }
-usage='Usage: lan-mouse-peer HOST [--apply IPV4]'
+usage='Usage: lan-mouse-peer HOST [--apply IPV4 | --firewall [--dry-run]]'
 host=${1:-}
 [[ $host =~ ^[a-zA-Z0-9][a-zA-Z0-9-]{0,62}$ ]] || die "$usage"
 host=${host,,}
 shift
 apply=false
-if [[ $# == 2 && $1 == --apply ]]; then
+firewall=false
+if [[ ${1:-} == --firewall ]]; then
+  shift
+  [[ $# == 0 || ( $# == 1 && $1 == --dry-run ) ]] || die "$usage"
+  firewall=true
+  peer=''
+elif [[ $# == 2 && $1 == --apply ]]; then
   apply=true
   peer=$2
 elif (( $# == 0 )); then
@@ -20,7 +26,7 @@ fi
 bin="$HOME/.local/share/dotfiles/bin/lan-mouse"
 config="$HOME/.config/lan-mouse/config.toml"
 [[ -f $config && ! -L $config ]] || die "Pair in Lan Mouse first. See docs/kvm-sharing.md."
-python - "$peer" "$config" "$host" <<'PY'
+peer=$(/usr/bin/python3 -I - "$peer" "$config" "$host" "$firewall" <<'PY'
 import ipaddress, sys, tomllib
 with open(sys.argv[2], "rb") as f:
     config = tomllib.load(f)
@@ -28,16 +34,40 @@ if config.get("port", 4242) != 4242:
     sys.exit("Expected local Lan Mouse port 4242.")
 if sum(label.lower() == sys.argv[3] for label in config.get("authorized_fingerprints", {}).values()) != 1:
     sys.exit("Verify and authorize one fingerprint in Lan Mouse with the peer hostname as its label.")
-if len(sys.argv[1].splitlines()) != 1:
+address = sys.argv[1]
+if sys.argv[4] == "true":
+    clients = [c for c in config.get("clients", []) if c.get("hostname", "").lower() == sys.argv[3]]
+    if len(clients) != 1 or len(clients[0].get("ips", [])) != 1:
+        sys.exit(f"Expected one saved LAN address. Run dotfiles lanmouse peer {sys.argv[3]} for discovery.")
+    address = clients[0]["ips"][0]
+if len(address.splitlines()) != 1:
     sys.exit("Expected one LAN address. Supply --apply with the verified address.")
-ip = ipaddress.IPv4Address(sys.argv[1])
+try:
+    ip = ipaddress.IPv4Address(address)
+except ValueError:
+    sys.exit("Expected one IPv4 address.")
 if not any(ip in ipaddress.ip_network(net) for net in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")):
     sys.exit("Expected a private LAN address.")
+print(ip)
 PY
+)
 route=$(ip -4 route get "$peer")
 read -r dst dev iface _ <<<"$route"
 [[ $dst == "$peer" && $dev == dev && $iface != lo ]] ||
   die "Peer must be directly reachable on the LAN."
+
+echo "Allow UDP 4242 from $peer on $iface."
+allow_peer() {
+  sudo ufw allow in on "$iface" from "$peer" to any port 4242 proto udp comment "Lan Mouse from ${host^^}"
+}
+if $firewall; then
+  [[ ${1:-} != --dry-run ]] || exit 0
+  printf 'Verified this address on %s? Add this persistent UFW rule? [y/N] ' "$host"
+  read -r answer || exit 1
+  [[ $answer == [yY] ]] || die 'Cancelled.'
+  allow_peer
+  exit 0
+fi
 
 clients=$("$bin" cli list)
 ids=$(awk -v name="$host:4242" '$1=="id" && tolower($3)==name {sub(/:$/, "", $2); print $2}' <<<"$clients")
@@ -47,7 +77,6 @@ if [[ -n $ids ]]; then
 else
   echo "Receive only: no outbound client named $host on port 4242."
 fi
-echo "Allow UDP 4242 from $peer on $iface."
 if ! $apply; then
   echo "Verify the address on $host, then run: $0 $host --apply $peer"
   exit 0
@@ -60,4 +89,4 @@ if [[ -n $ids ]]; then
   "$bin" cli set-ips "$ids" "$peer"
   "$bin" cli save-config
 fi
-sudo ufw allow in on "$iface" from "$peer" to any port 4242 proto udp comment "Lan Mouse from ${host^^}"
+allow_peer

@@ -71,7 +71,7 @@ label. For two-way control also add a client with that hostname, select
 its screen edge and activate it. Save the config. On each receiver run:
 
 ```bash
-~/dotfiles/scripts/lan-mouse-peer HOST
+dotfiles lanmouse peer HOST
 ```
 
 Replace `HOST` with the other computer's short hostname. Verify the proposed
@@ -118,6 +118,21 @@ activate_on_startup = true
 ips = ["LUX_IP"]
 port = 4242
 ```
+
+**Restoring a known address:** If each private config already has one
+verified LAN IPv4 address for the other laptop, run on each laptop:
+
+```bash
+dotfiles lanmouse firewall --dry-run
+dotfiles lanmouse firewall
+```
+
+Verify the displayed IP on the peer before confirming. This restores only
+the persistent, interface-specific UDP 4242 rule, without changing client
+settings or starting Lan Mouse. It requires UFW and Python 3.11+. Reboots
+preserve the rule. Repeat after a firewall reset or reinstall. Keep private
+configs, certificates and UFW exports out of Git. If the address changed
+or is missing, use discovery below instead.
 
 **Address check:** Start or restart Lan Mouse on both machines from the
 widget. Follow [the receiver steps](#any-omarchy-receiver) using
@@ -242,8 +257,8 @@ remote clipboard writes received from KDE Connect.
   `~/Library/Logs/dotfiles/clipboard-notify.err.log`.
 - Input stuck on the wrong machine: press the release bind
   (Left Ctrl+Shift+Meta+Alt by default, set in each config.toml).
-- Wrong `position`: edit the profile config (`left`/`right`/`top`/`bottom`
-  are relative to the machine whose file it is), commit, `dotfiles apply`.
+- Wrong `position`: edit the private config (`left`/`right`/`top`/`bottom`
+  are relative to the machine whose file it is), then restart Lan Mouse.
 - Keys behaving oddly on the Mac side were fixed upstream (modifier handling,
   key repeat); if a layout issue appears, upgrade the pin before debugging.
 - Scrolling from the Mac toward Omarchy not working (buttons fine, wheel AND
