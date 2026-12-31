@@ -72,6 +72,8 @@ Usage:
   dotfiles recovery setup     Configure AGE + Gmail app-password recovery email.
   dotfiles recovery send      Build, verify, and email an encrypted recovery pack.
   dotfiles git setup-ssh     Guided GitHub SSH setup; prompts before changes.
+  dotfiles zen apply         Restore Zen shortcuts and sidebar after quitting Zen.
+  dotfiles zen save          Save Zen shortcuts and sidebar to the checkout.
   dotfiles autostart status  Audit login/startup items.
   dotfiles autostart help    Show autostart subcommands.
 
@@ -2717,6 +2719,9 @@ print_next_steps() {
     printf '  Tailscale login: sudo tailscale up\n'
   fi
   printf '  GitHub SSH: dotfiles git setup-ssh\n'
+  if [[ "$os" == omarchy ]]; then
+    printf '  Zen: open once, quit completely, run dotfiles zen apply, then reopen. See docs/zen.md\n'
+  fi
   printf '  Recovery pack: dotfiles recovery setup && dotfiles recovery send\n'
   printf '  Atuin: atuin login && atuin sync\n'
   printf '  Shell: open a new terminal or run exec zsh -l\n'
@@ -4848,6 +4853,7 @@ main() {
     tailscale-policy) cmd_tailscale_policy "$@" ;;
     recovery) cmd_recovery "$@" ;;
     git) cmd_git "$@" ;;
+    zen) "$_self/zen-profile" "$@" ;;
     autostart) cmd_autostart "$@" ;;
     help|-h|--help) usage ;;
     *) err "unknown command: $cmd"; usage; exit 1 ;;

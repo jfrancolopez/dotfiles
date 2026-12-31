@@ -1,13 +1,19 @@
 #!/usr/bin/env bash
-# Import only reviewed shortcuts, or install the shared Zen settings.
+# Transfer only keyboard overrides and an allowlist of sidebar preferences.
 set -euo pipefail
+umask 077
 die() { printf '%s\n' "$*" >&2; exit 1; }
+usage='Usage: dotfiles zen {save|apply|capture-keys} [profile-directory]
+Open Zen once and quit it completely. Apply restores shared settings;
+save updates this checkout. See docs/zen.md.'
 shared="$(dirname "$(realpath "$0")")/../stow/os-omarchy/zen/.config/dotfiles/zen"
 shared="$(realpath "$shared")"
 case "${1:-}" in
-  capture-keys|apply) ;;
-  *) die "Usage: scripts/zen-profile {capture-keys|apply} [profile-directory]" ;;
+  save|capture-keys|apply) ;;
+  help|-h|--help) echo "$usage"; exit ;;
+  *) die "$usage" ;;
 esac
+(( $# <= 2 )) || die "$usage"
 profile="${2:-}"
 if [[ -z "$profile" ]]; then
   base="${XDG_CONFIG_HOME:-$HOME/.config}/zen"
@@ -30,18 +36,55 @@ check_keys() {
     die "No compatible customKeys.json. Check about:keyboard and your Zen version."
 }
 
-if [[ "$1" == capture-keys ]]; then
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+if [[ "$1" == save || "$1" == capture-keys ]]; then
   check_keys "$profile/customKeys.json"
-  sources=("$profile/customKeys.json")
+  jq -S . "$profile/customKeys.json" > "$tmp/customKeys.json"
+  sources=("$tmp/customKeys.json")
+  if [[ "$1" == save ]]; then
+    # Zen omits defaults from prefs.js. Only substitute boolean values
+    # for known keys in the reviewed template; never copy profile lines.
+    awk -F'"' '
+      BEGIN {
+        p["zen.tabs.vertical.right-side"]="false"
+        p["zen.view.sidebar-expanded"]="true"
+        p["zen.view.use-single-toolbar"]="true"
+        p["zen.view.compact.enable-at-startup"]="false"
+        p["zen.view.compact.hide-tabbar"]="true"
+        p["zen.view.compact.hide-toolbar"]="false"
+        p["zen.view.compact.show-sidebar-and-toolbar-on-hover"]="true"
+      }
+      FILENAME == ARGV[1] {
+        if ($2 in p && /^user_pref\("[^"]+", (true|false)\);$/)
+          p[$2] = ($3 == ", true);" ? "true" : "false")
+        next
+      }
+      $2 in p { sub(/(true|false)\);$/, p[$2] ");") }
+      { print }
+    ' "$profile/prefs.js" "$shared/user.js" > "$tmp/user.js"
+    sources+=("$tmp/user.js")
+  fi
   dest="$shared"
 else
   sources=("$shared/user.js")
+  if [[ -f "$profile/user.js" && ! -L "$profile/user.js" ]]; then
+    # Preserve unrelated local preferences and comments.
+    awk -F'"' '
+      NR==FNR { if (/^user_pref\("/) managed[$2]=1; next }
+      !/^user_pref\("/ || !($2 in managed)
+    ' "$shared/user.js" "$profile/user.js" > "$tmp/user.js"
+    grep '^user_pref(' "$shared/user.js" >> "$tmp/user.js"
+    sources=("$tmp/user.js")
+  fi
   if [[ -f "$shared/customKeys.json" ]]; then
     check_keys "$shared/customKeys.json"
     sources+=("$shared/customKeys.json")
   fi
   dest="$profile"
 fi
+pending=()
 for src in "${sources[@]}"; do
   target="$dest/${src##*/}"
   [[ ! -L "$target" ]] || die "Refusing to replace a symlink: $target"
@@ -51,11 +94,21 @@ for src in "${sources[@]}"; do
     printf 'Back up and replace %s? [y/N] ' "$target" >/dev/tty
     read -r answer </dev/tty
     [[ "$answer" == [yY] ]] || die "Cancelled."
-    (umask 077; mkdir -p "$HOME/.dotfiles-backup")
-    backup="$(mktemp -d "$HOME/.dotfiles-backup/zen.XXXXXXXX")"
-    cp -- "$target" "$backup/"
-    printf 'Backup: %s\n' "$backup"
   fi
+  pending+=("$src")
+done
+if (( ! ${#pending[@]} )); then echo 'Zen settings already match.'; exit 0; fi
+mkdir -p "$HOME/.dotfiles-backup"
+backup="$(mktemp -d "$HOME/.dotfiles-backup/zen.XXXXXXXX")"
+for src in "${pending[@]}"; do
+  target="$dest/${src##*/}"
+  if [[ -f "$target" ]]; then
+    cp -- "$target" "$backup/"
+    printf 'Backup: %s/%s\n' "$backup" "${src##*/}"
+  fi
+done
+for src in "${pending[@]}"; do
+  target="$dest/${src##*/}"
   install -m 600 -- "$src" "$target"
   printf 'Copied %s\n' "$target"
 done

@@ -2,16 +2,16 @@
 
 ## Restore on a fresh install
 
-Launch Zen once and quit all Zen windows. Run:
+Open Zen once to create a profile, then quit it completely. In a new terminal run:
 
 ```bash
-omarchy default browser
-~/dotfiles/scripts/zen-profile apply
+dotfiles zen apply
 ```
 
-Reopen Zen and check `about:keyboard`. The shared `user.js` sets compact
-startup and normal address bar behavior. Shortcuts transfer only after a
-source computer has contributed its `customKeys.json` as described below.
+Reopen Zen and check `about:keyboard` and the left sidebar. The snapshot
+includes 18 shortcuts, a collapsed left sidebar and a separate normal address
+bar. Full compact mode at startup is off; when toggled on, it hides both bars.
+Applying is manual. Bootstrap and updates leave existing browser profiles alone.
 If the helper reports a locked profile, quit Zen and let it finish closing.
 Never remove a live browser lock.
 
@@ -26,20 +26,20 @@ Zen 1.28b stores overrides from `about:keyboard` in `customKeys.json`.
 The old `zen-keyboard-shortcuts.json` is a one-time migration input. Open
 the old profile with current Zen and verify the shortcuts first.
 
-1. On the configured computer, quit Zen and run `scripts/zen-profile capture-keys`
-   from the checkout. Inspect the new file under
-   `stow/os-omarchy/zen/.config/dotfiles/zen/` before committing it.
-2. For other preferences, compare `about:config` on the source computer
-   and add only desired portable `user_pref` lines to the adjacent `user.js`.
-   The starter file uses Lux's normal address bar and compact startup.
-   Never commit `prefs.js`, a whole profile, account data or browsing history.
-3. After pulling on each destination, follow the restore instructions
-   above. Check the printed path. If there are multiple
-   installations, pass the **Root Directory** from `about:profiles` as a
-   quoted second argument to either command.
+1. Quit Zen after changing shortcuts or the layout. Run `dotfiles zen save`
+   before reopening it. For shortcuts alone use `dotfiles zen capture-keys`.
+2. Review `git diff -- stow/os-omarchy/zen` from the checkout, commit and
+   push. Save reads seven sidebar and compact-mode booleans from `prefs.js`
+   and the shortcut overrides from `customKeys.json`. The normal URL bar
+   preference is maintained separately in the shared `user.js`. Never commit
+   the profile, `prefs.js`, credentials, browsing history or account data.
+3. After pulling on a destination, follow the restore steps above.
+   For multiple installations, pass the **Root Directory** from
+   `about:profiles`, e.g. `dotfiles zen apply "/path/to/Zen Profile"`.
 
-This is an explicit snapshot. Repeat apply after changes; it replaces whole
-files with confirmation and a private backup when different. Merge local
-`user.js` settings first. Zen reapplies these preferences on startup. To
+Changes to existing files require confirmation and are backed up under
+`~/.dotfiles-backup/zen.*`. Apply replaces shortcut overrides and merges
+the shared preferences into `user.js`, keeping unrelated lines. Zen
+reapplies these preferences on startup. To
 undo, quit Zen, restore backups or remove newly installed files, then reset
 affected preferences in `about:config`. Use browser Sync for private data.

@@ -86,6 +86,10 @@ run_step "validate profiles" "$repo_dir/scripts/validate-profiles.sh"
 
 printf '==> bootstrap fixture\n'
 if requires_bootstrap_fixture; then
+  # Hook variables can redirect commits in disposable clones to the calling
+  # worktree's branch and index. The staged-file checks above are complete.
+  mapfile -t git_local_vars < <(git rev-parse --local-env-vars)
+  unset "${git_local_vars[@]}"
   run_step "bootstrap clean dry-run" bootstrap_clean_dry_run
   run_step "stow conflict handling" bash "$repo_dir/tests/stow-conflicts.sh"
   run_step "package policies and migrations" bash "$repo_dir/tests/package-bootstrap.sh"

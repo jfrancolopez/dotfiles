@@ -689,7 +689,8 @@ bootstrap_summary() {
   printf '  packages checked and stow applied\n'
   printf '\nNeeds manual action:\n'
   if [[ "$(detect_bootstrap_os)" == omarchy ]]; then
-    printf '  Zen: launch once, quit, then run %s/scripts/zen-profile apply (docs/zen.md)\n' "$DOTFILES_DIR"
+    printf '  Zen: open once, quit completely, run dotfiles zen apply, then reopen. See docs/zen.md\n'
+    printf '       To share future shortcut and sidebar changes, quit Zen and run dotfiles zen save.\n'
     if ! command -v espanso >/dev/null; then
       printf '  Optional Espanso: review espanso-wayland in the AUR, then follow %s/docs/espanso.md\n' "$DOTFILES_DIR"
     fi

@@ -70,7 +70,7 @@ BarWidget {
     bar: root.bar
     owner: root
     open: root.popupOpen
-    contentWidth: fittedContentWidth(Style.space(280))
+    contentWidth: fittedContentWidth(Style.space(360))
     contentHeight: popup.fittedContentHeight(rows.implicitHeight)
 
     Column {
@@ -97,9 +97,11 @@ BarWidget {
 
       Repeater {
         model: root.services
-        delegate: Toggle {
+        delegate: Row {
           id: control
           required property var modelData
+          readonly property string app: serviceUnit === "kdeconnectd.service" ? "kdeconnect-app"
+            : serviceUnit === "lan-mouse.service" ? root.home + "/.local/share/dotfiles/bin/lan-mouse" : ""
           readonly property string serviceName: modelData.name
           readonly property string serviceUnit: modelData.unit
           readonly property string safeName: serviceName.replace(/[&<>\r\n\t]/g, " ").trim()
@@ -109,19 +111,40 @@ BarWidget {
           property bool failed: false
           property bool busy: false
           width: rows.width
-          label: safeName
-          description: failed ? strings.t("failed")
-                      : !stateLoaded ? strings.t("checking")
-                      : !available ? strings.t("unavailable")
-                      : strings.t(runningService ? "running" : "stopped")
-          checked: available && runningService
-          enabled: stateLoaded && available && !busy && !loadProcess.running && !activeProcess.running
           Component.onCompleted: if (root.popupOpen) loadProcess.running = true
-          onClicked: {
-            failed = false
-            busy = true
-            toggleProcess.command = ["systemctl", "--user", runningService ? "stop" : "start", serviceUnit]
-            toggleProcess.running = true
+          spacing: Style.space(8)
+
+          Toggle {
+            id: power
+            width: control.width - (launch.visible ? launch.width + control.spacing : 0)
+            label: control.safeName
+            description: control.failed ? strings.t("failed")
+                        : !control.stateLoaded ? strings.t("checking")
+                        : !control.available ? strings.t("unavailable")
+                        : strings.t(control.runningService ? "running" : "stopped")
+            checked: control.available && control.runningService
+            enabled: control.stateLoaded && control.available && !control.busy && !loadProcess.running && !activeProcess.running
+            onClicked: {
+              control.failed = false
+              control.busy = true
+              toggleProcess.command = ["systemctl", "--user", control.runningService ? "stop" : "start", control.serviceUnit]
+              toggleProcess.running = true
+            }
+          }
+
+          Button {
+            id: launch
+            anchors.verticalCenter: power.verticalCenter
+            visible: control.app !== ""
+            enabled: power.enabled && power.checked
+            opacity: enabled ? 1 : 0.45
+            bordered: true
+            focusable: true
+            text: strings.t("open")
+            onClicked: {
+              Quickshell.execDetached([control.app])
+              root.close()
+            }
           }
 
           Connections {

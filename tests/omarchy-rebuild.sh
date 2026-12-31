@@ -37,6 +37,31 @@ for layer in "$DOTFILES_DIR"/stow/profile-*-omarchy; do
   echo "ok $DOTFILES_PROFILE clean on repeat"
 done
 
+# Exercise Zen in a disposable checkout. Never write to the source snapshot.
+(
+  export HOME="$tmp/zen-home" XDG_CONFIG_HOME="$tmp/zen-home/.config"
+  profile="$XDG_CONFIG_HOME/zen/Test Profile"
+  shared="$tmp/stow/os-omarchy/zen/.config/dotfiles/zen"
+  mkdir -p "$profile" "$tmp/scripts" "$shared"
+  cp "$DOTFILES_DIR/scripts/zen-profile" "$tmp/scripts/"
+  cp "$DOTFILES_DIR/stow/os-omarchy/zen/.config/dotfiles/zen/user.js" "$shared/"
+  printf '[InstallTest]\nDefault=Test Profile\n' > "$XDG_CONFIG_HOME/zen/profiles.ini"
+  printf 'user_pref("zen.view.sidebar-expanded", false);\nuser_pref("private.example", true);\n' > "$profile/prefs.js"
+  printf '{"key_reload":{"key":"R","modifiers":"meta"}}\n' > "$profile/customKeys.json"
+  # Match the template to the test input so save needs no interactive overwrite.
+  awk '/^user_pref\("zen\.(view|tabs)\./' "$shared/user.js" >> "$profile/prefs.js"
+  "$tmp/scripts/zen-profile" save
+  ! grep -q 'private.example' "$shared/user.js" || exit 1
+  rm "$profile/customKeys.json"
+  ln -s local "$profile/lock"
+  if "$tmp/scripts/zen-profile" apply; then exit 1; fi
+  rm "$profile/lock"
+  "$tmp/scripts/zen-profile" apply
+  "$tmp/scripts/zen-profile" apply
+  cmp "$shared/customKeys.json" "$profile/customKeys.json"
+  cmp "$shared/user.js" "$profile/user.js"
+)
+
 # Simulate a refresh writing through a symlink in a disposable Git tree.
 # A successful Stow plan alone would not detect this.
 (

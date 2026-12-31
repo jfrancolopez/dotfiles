@@ -1,6 +1,7 @@
 {
   "title": "Peripheral services",
   "subtitle": "Turn on only when needed",
+  "open": "Open GUI",
   "checking": "Checking…",
   "unavailable": "Not installed",
   "failed": "Could not change state — tap to retry",

@@ -83,7 +83,8 @@ Connect or Lan Mouse as needed; see [pairing](kvm-sharing.md).
 ## 4. Manual post-bootstrap steps
 
 - **Zen:** launch once, quit completely, then run
-  `~/dotfiles/scripts/zen-profile apply`. Reopen and check `about:keyboard`.
+  `dotfiles zen apply`. Reopen and check the left sidebar and `about:keyboard`.
+  To save later changes, quit Zen and run `dotfiles zen save`.
   See [Zen settings and shortcut capture](zen.md).
 - **Espanso (optional):** follow the [Wayland install steps](espanso.md#install-after-bootstrap).
   Review the `espanso-wayland` source build, initialize the two private YAML

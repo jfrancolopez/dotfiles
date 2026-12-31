@@ -43,6 +43,11 @@ Lan Mouse stays stopped and does not autostart; use the **Peripheral services**
 bar widget to start it when needed. Incoming connections may require the ufw
 rule documented below. macOS continues to use its managed LaunchAgent.
 
+Click the laptop icon beside the clock. Turn on **Lan Mouse** or **KDE
+Connect**, then click **Open GUI** beside that service. The button is disabled
+while the service is off. If an older menu still shows only switches after
+an update, run `omarchy restart shell` once.
+
 ## Pairing A New Machine
 
 Fingerprints authorize who may send input to a machine. Keep the private key
