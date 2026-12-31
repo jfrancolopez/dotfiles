@@ -82,11 +82,15 @@ Connect or Lan Mouse as needed; see [pairing](kvm-sharing.md).
 In the Lan Mouse GUI, label verified fingerprints with the peer hostname.
 Approve the system prompt for the peer's firewall rule when needed.
 
-### Optional: PrusaSlicer
+### PrusaSlicer
 
-Choose **Omarchy → Install → PrusaSlicer**. The entry installs the signed
-Arch Extra package and disappears once installed. Launch PrusaSlicer from
-the app launcher. Bootstrap and updates never install it automatically.
+The personal `nox` profile installs the signed `prusa-slicer` package from
+Arch Extra during bootstrap and restores it on `dotfiles update` if missing.
+For a new personal workstation with a different hostname, include
+`prusa-slicer` in `packages/profile-<hostname>-omarchy/pacman.txt`.
+
+On other profiles, choose **Omarchy → Install → PrusaSlicer**.
+The entry disappears once installed. Launch PrusaSlicer from the app launcher.
 If you keep your own menu extension, use **Install → Package** and select
 `prusa-slicer` or run `sudo pacman -S --needed extra/prusa-slicer`.
 

@@ -6,3 +6,6 @@ docker-compose
 
 # Binary Brave browser from Omarchy's signed package repository.
 brave-bin
+
+# Personal workstation: stable PrusaSlicer from Arch Extra.
+prusa-slicer
