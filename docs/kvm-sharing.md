@@ -68,77 +68,34 @@ private `~/.config/lan-mouse/config.toml`. Never copy the PEM between peers.
 Start Lan Mouse and open its GUI from **Peripheral services**. Authorize
 the verified sender fingerprint locally, using its short hostname as the
 label. For two-way control also add a client with that hostname, select
-its screen edge and activate it. Save the config. On each receiver run:
+its screen edge and activate it. Leave IPs empty for automatic discovery.
+Save in the GUI. Approve the system authentication prompt for a new
+firewall rule on a trusted LAN. No separate command is needed.
 
-```bash
-dotfiles lanmouse peer HOST
-```
+While Lan Mouse runs, `lan-mouse-lan.service` looks up `hostname.local`
+after saves and every minute. It fills empty IP lists and refreshes
+addresses it supplied. It keeps manual IP lists intact. For an authorized
+label it requests UFW access on UDP 4242 from the single resolved private
+IPv4 address on the directly connected interface. Discovery needs working
+mDNS. If discovery fails, enter one verified private IPv4 in the GUI.
+Verify fingerprints yourself: a hostname cannot establish identity.
+Pairing and address data stay local.
 
-Replace `HOST` with the other computer's short hostname. Verify the proposed
-address on that computer with `ip -4 -brief addr`, then run the printed
-`--apply` command. If discovery fails use
-`~/dotfiles/scripts/lan-mouse-peer HOST --apply IPV4` with the verified
-address. This allows UDP 4242 from that IP on the directly connected LAN
-interface. For a matching outbound client it also backs up the private
-config and replaces that client's IP list (including any extra addresses).
-Repeat after a DHCP or interface change; remove obsolete rules with
-`sudo ufw status numbered` and `sudo ufw delete NUMBER`.
-
-The helper never grants fingerprint trust or uploads pairing data. Only
-Lan Mouse is required for input sharing. A shared checkout cannot establish
-machine identity. After a reinstall, restore the private files locally
-or pair again and remove the old fingerprint.
+If you cancel authentication, toggle Lan Mouse off and on to retry.
+Removing a fingerprint revokes input access. Old UFW rules remain until
+removed (`sudo ufw status numbered`, then `sudo ufw delete NUMBER`).
+If UFW is reset, clear `~/.local/state/lan-mouse-lan/*.allowed` and
+restart Lan Mouse to request rules again.
+For manual troubleshooting on NOX or Lux, `dotfiles lanmouse firewall`
+can also restore a rule from the saved peer address with the service off.
 
 ## lux and nox
 
 NOX sits to the left of Lux. Before starting Lan Mouse on a rebuilt Lux,
 restore Lux's `lan-mouse.pem` and `config.toml` from private backups into
-`~/.config/lan-mouse/` (the recovery pack only includes the PEM). If already paired,
-skip to the address check below. For a new pairing on Lux:
-
-```bash
-cd ~/.config/lan-mouse
-cp -n config.toml.example config.toml
-```
-
-Start Lan Mouse on both machines and obtain the fingerprints as above.
-Use `ip -4 -brief addr` to identify reachable LAN or Tailscale addresses.
-
-- On lux, uncomment the nox authorization and replace the placeholder with
-  the verified nox fingerprint.
-- On nox, add `"LUX_SHA256_FINGERPRINT" = "lux"` with the verified fingerprint
-  inside the existing `[authorized_fingerprints]` table. Append this new
-  client once, replacing `LUX_IP`:
-
-```toml
-[[clients]]
-hostname = "lux"
-position = "right"
-activate_on_startup = true
-ips = ["LUX_IP"]
-port = 4242
-```
-
-**Restoring a known address:** If each private config already has one
-verified LAN IPv4 address for the other laptop, run on each laptop:
-
-```bash
-dotfiles lanmouse firewall --dry-run
-dotfiles lanmouse firewall
-```
-
-Verify the displayed IP on the peer before confirming. This restores only
-the persistent, interface-specific UDP 4242 rule, without changing client
-settings or starting Lan Mouse. It requires UFW and Python 3.11+. Reboots
-preserve the rule. Repeat after a firewall reset or reinstall. Keep private
-configs, certificates and UFW exports out of Git. If the address changed
-or is missing, use discovery below instead.
-
-**Address check:** Start or restart Lan Mouse on both machines from the
-widget. Follow [the receiver steps](#any-omarchy-receiver) using
-`~/dotfiles/scripts/lan-mouse-peer nox` on Lux and
-`~/dotfiles/scripts/lan-mouse-peer lux` on NOX. Reserve both LAN addresses
-on the router to avoid changes.
+`~/.config/lan-mouse/` (the recovery pack only includes the PEM), or
+[pair in the GUI](#any-omarchy-receiver). Use `nox` on Lux (left)
+and `lux` on NOX (right) for both hostnames and fingerprint labels.
 Test crossing the left edge of Lux and returning via the right edge of NOX. Press left Ctrl,
 Shift, Super and Alt together to release capture.
 

@@ -4,6 +4,7 @@ Documentation=https://github.com/feschber/lan-mouse
 # Layer-shell input capture needs the live Wayland session.
 After=graphical-session.target
 BindsTo=graphical-session.target
+Wants=lan-mouse-lan.service
 
 [Service]
 # Dotfiles-pinned binary, not the pacman one: Omarchy's package snapshot can

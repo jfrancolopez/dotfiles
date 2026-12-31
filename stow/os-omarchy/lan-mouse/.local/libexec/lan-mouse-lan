@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# Runs only alongside the widget's daemon. Never authorize fingerprints here.
+set -uo pipefail
+config="$HOME/.config/lan-mouse/config.toml"
+bin="$HOME/.local/share/dotfiles/bin/lan-mouse"
+state="$HOME/.local/state/lan-mouse-lan"
+mkdir -p "$state" || exit 1
+declare -A attempted=()
+
+peers() {
+  /usr/bin/python3 -I - "$config" <<'PY'
+import ipaddress, re, sys, tomllib
+with open(sys.argv[1], "rb") as f:
+    cfg = tomllib.load(f)
+def name(s):
+    return s.lower().removesuffix(".local")
+trusted = {name(label) for label in cfg.get("authorized_fingerprints", {}).values()}
+clients = {name(c.get("hostname", "")): c.get("ips", []) for c in cfg.get("clients", [])}
+for host in sorted(trusted | clients.keys()):
+    if re.fullmatch(r"[a-z0-9][a-z0-9-]{0,62}", host):
+        addresses = clients.get(host, [])
+        saved = ""
+        if len(addresses) == 1:
+            try:
+                saved = str(ipaddress.IPv4Address(addresses[0]))
+            except ValueError:
+                pass
+        print(host, int(host in trusted and cfg.get("port", 4242) == 4242), saved)
+PY
+}
+
+sync_peer() {
+  local host=$1 trusted=$2 addr=${3:-} route dst dev iface id ips previous key
+  previous=$(cat "$state/$host.ip" 2>/dev/null || :)
+  if [[ -z $addr || $addr == "$previous" ]]; then
+    addr=$(getent ahostsv4 "$host.local" | awk '{print $1}' | sort -u) || return 0
+  fi
+  # Accept a single directly connected private IPv4 address only.
+  [[ $addr =~ ^(10|192\.168|172\.(1[6-9]|2[0-9]|3[01]))\.[0-9.]+$ ]] || return 0
+  route=$(ip -4 route get "$addr") || return 0
+  read -r dst dev iface _ <<<"$route"
+  [[ $dst == "$addr" && $dev == dev && $iface != lo ]] || return 0
+
+  # Preserve manually entered addresses. Refresh only addresses we supplied.
+  while read -r id ips; do
+    [[ $id =~ ^[0-9]+$ && $ips != "$addr" && ( -z $ips || $ips == "$previous" ) ]] || continue
+    "$bin" cli set-ips "$id" "$addr" && "$bin" cli save-config &&
+      printf '%s\n' "$addr" >"$state/$host.ip"
+  done < <("$bin" cli list | awk -v host="$host" '
+    $1=="id" {
+      sub(/:$/, "", $2); sub(/:[0-9]+$/, "", $3)
+      if (tolower($3)==host || tolower($3)==host ".local") {
+        split($0, a, /[{}]/); if (length(a)>=3) print $2, a[2]
+      }
+    }')
+
+  [[ $trusted == 1 && -x /usr/bin/ufw ]] || return 0
+  key="$host-$iface-$addr"
+  [[ ! -f $state/$key.allowed && ! ${attempted[$key]+yes} ]] || return 0
+  attempted[$key]=1
+  pkexec --disable-internal-agent /usr/bin/ufw allow in on "$iface" from "$addr" \
+    to any port 4242 proto udp comment "Lan Mouse from ${host^^}" &&
+    touch "$state/$key.allowed"
+}
+
+# Recheck after GUI saves and periodically for network changes.
+[[ ${BASH_SOURCE[0]} == "$0" ]] || return 0
+last=
+next=0
+while :; do
+  current=$(stat -c '%y' "$config" 2>/dev/null || :)
+  if [[ -n $current && ( $current != "$last" || $SECONDS -ge $next ) ]]; then
+    last=$current
+    next=$((SECONDS + 60))
+    while read -r host trusted saved; do
+      sync_peer "$host" "$trusted" "$saved"
+    done < <(peers)
+  fi
+  sleep 3
+done

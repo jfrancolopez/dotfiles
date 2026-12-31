@@ -2723,10 +2723,7 @@ print_next_steps() {
   printf '  GitHub SSH: dotfiles git setup-ssh\n'
   if [[ "$os" == omarchy ]]; then
     printf '  Zen: open once, quit completely, run dotfiles zen apply, then reopen. See docs/zen.md\n'
-    case "$(active_profile)" in
-      profile-nox-omarchy|profile-lux-omarchy)
-        printf '  Lan Mouse: after restoring peer settings, run dotfiles lanmouse firewall (docs/kvm-sharing.md)\n' ;;
-    esac
+    printf '  Lan Mouse: pair in the widget GUI using the peer hostname as the fingerprint label.\n'
   fi
   printf '  Recovery pack: dotfiles recovery setup && dotfiles recovery send\n'
   printf '  Atuin: atuin login && atuin sync\n'

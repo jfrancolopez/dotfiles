@@ -67,6 +67,42 @@ done
   done
 )
 
+# GUI discovery: no real network, credentials or firewall changes.
+(
+  export HOME="$tmp/lanmouse-gui"
+  # shellcheck disable=SC1091
+  source "$DOTFILES_DIR/stow/os-omarchy/lan-mouse/.local/libexec/lan-mouse-lan"
+  mkdir -p "$(dirname "$bin")" "$(dirname "$config")"
+  printf '%s\n' 'clients = [{hostname="desk"}, {hostname="tablet"}]' \
+    '[authorized_fingerprints]' 'fixture="DESK"' >"$config"
+  cat >"$bin" <<'EOF'
+#!/bin/bash
+if [[ $2 == list ]]; then
+  echo "id 3: desk:4242 (right) active: true, ips: {${IPS:-}}"
+else
+  echo "$*" >> "$HOME/log"
+fi
+EOF
+  chmod +x "$bin"
+  getent() { echo "$IP STREAM $2"; }
+  ip() { echo "$4 dev test0 src 192.168.2.3"; }
+  pkexec() { echo "$*" >> "$HOME/log"; }
+  IP=192.168.2.7
+  while read -r host trusted saved; do
+    sync_peer "$host" "$trusted" "$saved"
+  done < <(peers)
+  grep -Fx 'cli set-ips 3 192.168.2.7' "$HOME/log"
+  export IPS=$IP
+  sync_peer desk 1 "$IPS"
+  IP=192.168.2.8
+  sync_peer desk 1 "$IPS"
+  grep -Fx 'cli set-ips 3 192.168.2.8' "$HOME/log"
+  if [[ -x /usr/bin/ufw ]]; then
+    [[ $(grep -c 'ufw allow' "$HOME/log") == 2 ]]
+    grep -F 'from 192.168.2.8 to any port 4242 proto udp comment Lan Mouse from DESK' "$HOME/log"
+  fi
+)
+
 # Exercise Zen in a disposable checkout. Never write to the source snapshot.
 (
   export HOME="$tmp/zen-home" XDG_CONFIG_HOME="$tmp/zen-home/.config"

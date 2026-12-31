@@ -5,7 +5,7 @@ port = 4242
 [authorized_fingerprints]
 # "NOX_SHA256_FINGERPRINT" = "nox"
 
-# Start Lan Mouse and run ~/dotfiles/scripts/lan-mouse-peer nox to set the IP.
+# The widget's service resolves nox.local when the IP list is empty.
 [[clients]]
 hostname = "nox"
 position = "left"

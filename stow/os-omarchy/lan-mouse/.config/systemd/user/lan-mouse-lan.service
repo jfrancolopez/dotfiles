@@ -1,0 +1,9 @@
+[Unit]
+Description=Resolve local Lan Mouse clients and request per-peer firewall rules
+After=lan-mouse.service
+PartOf=lan-mouse.service
+BindsTo=lan-mouse.service
+
+[Service]
+ExecStart=/usr/bin/bash %h/.local/libexec/lan-mouse-lan
+UMask=0077

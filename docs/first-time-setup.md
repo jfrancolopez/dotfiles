@@ -79,8 +79,8 @@ The Keystroke launcher uses the Omarchy logo. Hover just left of Peripheral
 services to reveal inactive indicators, including Night Light. Active status
 and warning icons remain visible. Use Peripheral services to start KDE
 Connect or Lan Mouse as needed; see [pairing](kvm-sharing.md).
-On nox and lux, restore private peer settings and verify fingerprints, then
-run `dotfiles lanmouse firewall` on each laptop to restore the UFW rule.
+In the Lan Mouse GUI, label verified fingerprints with the peer hostname.
+Approve the system prompt for the peer's firewall rule when needed.
 
 ## 4. Manual post-bootstrap steps
 
