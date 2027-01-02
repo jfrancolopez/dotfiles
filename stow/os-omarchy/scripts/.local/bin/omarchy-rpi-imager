@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# pkexec clears the session environment. Resolve the socket before elevation.
+socket=${WAYLAND_DISPLAY:-}
+if [[ -z $socket ]]; then
+  exec /usr/bin/rpi-imager "$@"
+fi
+if [[ $socket != /* ]]; then
+  socket="${XDG_RUNTIME_DIR:?Missing Wayland runtime directory}/$socket"
+fi
+
+exec /usr/bin/pkexec /usr/bin/env QT_QPA_PLATFORM=wayland \
+  WAYLAND_DISPLAY="$socket" /usr/bin/rpi-imager "$@"
